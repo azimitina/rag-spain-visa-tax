@@ -46,7 +46,7 @@ OUTPUT_FILE = PROJECT_ROOT / "data" / "chunks" / "chunks.jsonl"
 #   at least one chunk. Like a carousel showing a bit of the previous slide, so you
 #   don't lose your place. 10-20% of CHUNK_SIZE is the usual choice.
 #
-# We'll measure later and tune these numbers with real questions.
+# Later we'll measure with real questions (evaluation) and tune these numbers.
 CHUNK_SIZE = 1000
 CHUNK_OVERLAP = 150
 

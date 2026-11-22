@@ -49,5 +49,5 @@ data/
   chunks/             chunks.jsonl, one chunk + metadata per line (not committed to git)
 scripts/
   download_sources.py  download + clean pages
-  split_into_chunks.py  split texts into chunks with source metadata
+  split_into_chunks.py split texts into chunks with source metadata
 ```
