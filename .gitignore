@@ -10,6 +10,7 @@ venv/
 # Downloaded data (can be re-created with the script)
 data/raw/
 data/chunks/
+data/chroma/
 
 # Editors / OS
 .vscode/

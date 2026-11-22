@@ -23,7 +23,8 @@ Requires Python 3.10+ (developed with 3.12; on macOS: `brew install python@3.12`
 
 Dependencies (`requirements.txt`): `requests` (download), `beautifulsoup4` (clean HTML),
 `pypdf` (read PDFs), `truststore` (HTTPS certificate checks using your system, needed for inclusion.gob.es),
-`langchain-text-splitters` (split text into chunks).
+`langchain-text-splitters` (split text into chunks), `langchain-openai` (OpenAI embeddings),
+`langchain-chroma` (local vector database), `python-dotenv` (read the API key from `.env`).
 
 ```bash
 # 1. Create and activate a virtual environment
@@ -38,6 +39,16 @@ python scripts/download_sources.py
 
 # 4. Split the texts into chunks (saved to data/chunks/chunks.jsonl)
 python scripts/split_into_chunks.py
+
+# 5. Add your OpenAI API key to a .env file in the project folder (never committed)
+echo "OPENAI_API_KEY=sk-..." > .env
+
+# 6. Embed the chunks and store them in a local Chroma database (data/chroma/)
+python scripts/build_vector_store.py
+
+# 7. Try a few sample questions and see which chunks come back
+python scripts/search_samples.py
+python scripts/search_samples.py "your own question"
 ```
 
 ## Project structure
@@ -47,7 +58,11 @@ data/
   sources.json        list of official pages to download
   raw/                downloaded text (not committed to git)
   chunks/             chunks.jsonl, one chunk + metadata per line (not committed to git)
+  chroma/             local vector database, rebuilt from chunks.jsonl (not committed to git)
 scripts/
   download_sources.py  download + clean pages
   split_into_chunks.py split texts into chunks with source metadata
+  vector_store.py      shared embeddings + Chroma settings
+  build_vector_store.py embed all chunks into the vector database
+  search_samples.py    search the vector database with sample questions
 ```
