@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Secrets (API keys go in .env, never in git)
+.env
+
+# Downloaded data (can be re-created with the script)
+data/raw/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store

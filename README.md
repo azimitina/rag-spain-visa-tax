@@ -1,0 +1,47 @@
+# Spain Visa & Tax Assistant (RAG)
+
+A question-answering app about Spanish visas, residence permits and personal taxes. It answers only from official government sources and cites the exact source for every answer.
+
+> Not legal or tax advice. Always check the official source linked in each answer.
+
+## Data sources
+
+All sources are official and listed in [`data/sources.json`](data/sources.json):
+
+- Ministerio de Inclusión: immigration information sheets (hojas informativas)
+- Unidad de Grandes Empresas (UGE): Ley 14/2013 permits — overview page, plus the pages for
+  international teleworkers (digital nomad visa) and highly qualified professionals / EU Blue Card
+- UGE official PDFs: digital nomad documentation (applicant and family members) and FAQs,
+  highly qualified professionals criteria (unemployment / part-time), and the 2026 Blue Card salary thresholds
+
+The download script handles both web pages and PDF files.
+- Agencia Tributaria: Manual práctico de Renta 2025 and the non-residents manual
+
+## Run it
+
+Requires Python 3.10+ (developed with 3.12; on macOS: `brew install python@3.12`).
+
+Dependencies (`requirements.txt`): `requests` (download), `beautifulsoup4` (clean HTML),
+`pypdf` (read PDFs), `truststore` (HTTPS certificate checks using your system, needed for inclusion.gob.es).
+
+```bash
+# 1. Create and activate a virtual environment
+python3.12 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+
+# 2. Install dependencies
+pip install -r requirements.txt
+
+# 3. Download the sources into data/raw/
+python scripts/download_sources.py
+```
+
+## Project structure
+
+```
+data/
+  sources.json        list of official pages to download
+  raw/                downloaded text (not committed to git)
+scripts/
+  download_sources.py  download + clean pages
+```

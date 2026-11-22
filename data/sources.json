@@ -1,0 +1,86 @@
+[
+    {
+        "id": "visa-hoja-12-residencia-trabajo-cuenta-ajena",
+        "area": "visa",
+        "title": "Autorización inicial de residencia temporal y trabajo por cuenta ajena",
+        "url": "https://inclusion.gob.es/web/migraciones/w/autorizacion-inicial-de-residencia-temporal-y-trabajo-por-cuenta-ajena-hi-16-"
+    },
+    {
+        "id": "visa-hoja-13-renovacion-residencia-trabajo",
+        "area": "visa",
+        "title": "Renovación de la autorización de residencia temporal y trabajo por cuenta ajena",
+        "url": "https://inclusion.gob.es/web/migraciones/w/renovacion-de-la-autorizacion-de-residencia-temporal-y-trabajo-por-cuenta-ajena"
+    },
+    {
+        "id": "visa-hoja-55-modificacion",
+        "area": "visa",
+        "title": "Modificación desde situaciones de autorizaciones de residencia temporal que habilitan a trabajar",
+        "url": "https://inclusion.gob.es/web/migraciones/w/55.-modificacion-desde-situaciones-de-autorizaciones-de-residencia-temporal-que-habilitan-a-trabajar"
+    },
+    {
+        "id": "visa-uge-ley-14-2013",
+        "area": "visa",
+        "title": "UGE: autorizaciones y requisitos (Ley 14/2013, nómadas digitales, altamente cualificados)",
+        "url": "https://inclusion.gob.es/web/unidadgrandesempresas/autorizaciones-y-requisitos"
+    },
+    {
+        "id": "visa-uge-teletrabajadores",
+        "area": "visa",
+        "title": "UGE: teletrabajadores de carácter internacional (visado de nómada digital, Ley 14/2013)",
+        "url": "https://inclusion.gob.es/web/unidadgrandesempresas/teletrabajadores"
+    },
+    {
+        "id": "visa-uge-altamente-cualificados",
+        "area": "visa",
+        "title": "UGE: profesionales altamente cualificados y titulares de tarjeta azul UE (Ley 14/2013)",
+        "url": "https://inclusion.gob.es/web/unidadgrandesempresas/profesionales-altamente-cualificados"
+    },
+    {
+        "id": "visa-uge-teletrabajadores-documentacion-titular",
+        "area": "visa",
+        "title": "UGE: teletrabajadores de carácter internacional — documentación que debe aportar el titular (PDF)",
+        "url": "https://inclusion.gob.es/documents/d/unidadgrandesempresas/informacion-documentacion-pagina-web-titular-v2"
+    },
+    {
+        "id": "visa-uge-teletrabajadores-documentacion-familiares",
+        "area": "visa",
+        "title": "UGE: teletrabajadores de carácter internacional — documentación que deben aportar los familiares (PDF)",
+        "url": "https://inclusion.gob.es/documents/d/unidadgrandesempresas/informacion-documentacion-pagina-web-familiares-v2"
+    },
+    {
+        "id": "visa-uge-teletrabajadores-faqs",
+        "area": "visa",
+        "title": "UGE: preguntas frecuentes sobre nómadas digitales / teletrabajadores de carácter internacional (PDF)",
+        "url": "https://inclusion.gob.es/documents/d/unidadgrandesempresas/nomadas-digitales-faqs-espanol"
+    },
+    {
+        "id": "visa-uge-altamente-cualificados-criterios",
+        "area": "visa",
+        "title": "UGE: criterios para profesionales altamente cualificados en casos de desempleo y jornada parcial (PDF)",
+        "url": "https://inclusion.gob.es/documents/d/unidadgrandesempresas/250610-criterios-derogacion-inversores"
+    },
+    {
+        "id": "visa-uge-umbral-salarial-tarjeta-azul",
+        "area": "visa",
+        "title": "UGE: umbral salarial para profesionales altamente cualificados titulares de tarjeta azul UE (PDF)",
+        "url": "https://inclusion.gob.es/documents/d/unidadgrandesempresas/umbral-salarial.pdf"
+    },
+    {
+        "id": "tax-renta-2025-obligacion-declarar",
+        "area": "tax",
+        "title": "Manual práctico de Renta 2025: delimitación de la obligación de declarar",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c01-campana-declaracion-renta/quienes-estan-obligados-presentar-declaracion-irpf/delimitacion-obligacion-declarar-irpf.html"
+    },
+    {
+        "id": "tax-renta-2025-plazos",
+        "area": "tax",
+        "title": "Manual práctico de Renta 2025: plazos, borrador y autoliquidación",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/guia-principales-novedades/gestion-impuesto.html"
+    },
+    {
+        "id": "tax-regimen-impatriados-beckham",
+        "area": "tax",
+        "title": "Manual de Tributación de No Residentes: régimen especial impatriados (art. 93 Ley IRPF)",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/manual-tributacion-no-residentes/regimenes-opcionales/regimen-especial-impatriados.html"
+    }
+]

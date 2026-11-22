@@ -1,0 +1,213 @@
+"""
+Download official pages and save them as clean text.
+
+What this script does:
+  1. Reads the list of sources from data/sources.json
+  2. Downloads each web page (or PDF file)
+  3. Web pages: removes menus, scripts and other noise, keeping only the main text
+     PDFs: extracts the text page by page
+  4. Saves one .txt file per source in data/raw/, with the URL and date at the top
+
+Run it from the project folder:
+    python scripts/download_sources.py
+"""
+
+import json                          # read the sources.json file
+import re                            # "regular expressions": find/replace text patterns
+import time                          # wait a bit between requests (be polite to the servers)
+from datetime import date            # today's date, saved with each file
+from io import BytesIO               # lets pypdf read a PDF from memory instead of a file
+from pathlib import Path             # nicer way to work with file paths
+
+import requests                      # downloads web pages
+import truststore                    # checks HTTPS certificates the same way your browser does
+from bs4 import BeautifulSoup        # parses HTML so we can pull out the text
+from pypdf import PdfReader          # reads the text inside PDF files
+
+# inclusion.gob.es sometimes sends an incomplete HTTPS certificate chain.
+# Browsers fix that automatically, but Python's default check fails with
+# "CERTIFICATE_VERIFY_FAILED". truststore makes Python use your computer's
+# own certificate system (like the browser), so the check still happens and passes.
+truststore.inject_into_ssl()
+
+# Paths are built relative to this file, so the script works from any folder.
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+SOURCES_FILE = PROJECT_ROOT / "data" / "sources.json"
+OUTPUT_DIR = PROJECT_ROOT / "data" / "raw"
+
+# Some government sites reject requests with no browser-like User-Agent.
+HEADERS = {"User-Agent": "Mozilla/5.0 (spain-visa-tax-rag learning project)"}
+
+
+def load_sources() -> list[dict]:
+    """Read the list of sources we want to download."""
+    with open(SOURCES_FILE, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def download(url: str) -> requests.Response:
+    """Download one URL. If it fails, wait 5 seconds and try once more."""
+    try:
+        response = requests.get(url, headers=HEADERS, timeout=30)
+        response.raise_for_status()  # error if the page returned 404, 500, etc.
+    except requests.RequestException:
+        # Government servers sometimes have short hiccups (timeouts, SSL errors).
+        time.sleep(5)
+        response = requests.get(url, headers=HEADERS, timeout=30)
+        response.raise_for_status()
+    return response
+
+
+def is_pdf(response: requests.Response) -> bool:
+    """True if the download is a PDF file instead of a web page.
+
+    We check the Content-Type header too, because some links
+    (like .../documents/d/...) are PDFs without ".pdf" at the end.
+    """
+    content_type = response.headers.get("Content-Type", "")
+    return "application/pdf" in content_type or response.url.lower().endswith(".pdf")
+
+
+def clean_lines(text: str) -> str:
+    """Tidy up each line: remove invisible soft hyphens, squash repeated spaces,
+    and drop empty or junk lines."""
+    lines = []
+    for line in text.splitlines():
+        line = " ".join(line.replace("\xad", "").split())
+        if line and line not in JUNK_LINES:
+            lines.append(line)
+    return "\n".join(lines)
+
+
+def pdf_to_text(pdf_bytes: bytes) -> str:
+    """Pull the text out of a PDF, page by page."""
+    reader = PdfReader(BytesIO(pdf_bytes))
+    pages = []
+    for page in reader.pages:
+        text = page.extract_text() or ""
+        # Join words split across lines with a hyphen: "documen-\ntación" -> "documentación"
+        text = re.sub(r"(\w)-\n(\w)", r"\1\2", text)
+        # Some PDFs use special "ligature" characters: "ﬁ" -> "fi", "ﬂ" -> "fl"
+        text = text.replace("ﬁ", "fi").replace("ﬂ", "fl")
+        # Drop lines that are only a page number, like "1" or "2".
+        text = re.sub(r"^\s*\d{1,3}\s*$", "", text, flags=re.MULTILINE)
+        pages.append(clean_lines(text))
+    # A blank line between pages.
+    return "\n\n".join(page for page in pages if page)
+
+
+# HTML tags that are never useful content.
+JUNK_TAGS = ["script", "style", "nav", "header", "footer", "noscript", "form",
+             "button", "svg", "iframe", "aside"]
+
+# If a tag's class or id contains one of these words, it is page furniture
+# (cookie banners, breadcrumbs, share buttons, pop-up windows,
+# "download PDF" boxes...), not content.
+JUNK_WORDS = ["cookie", "breadcrumb", "compartir", "share", "social", "modal",
+              "sidebar", "related", "m-attachment"]
+
+# Tags that start a new line of text (paragraphs, headings, list items, table cells...).
+# Everything else (<a>, <strong>, <abbr>...) is "inline" and stays on the same line.
+BLOCK_TAGS = ["p", "div", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6",
+              "table", "tr", "td", "th", "section", "article", "blockquote", "dt", "dd"]
+
+# Short leftover lines we never want, e.g. "back to top" links and PDF size labels.
+JUNK_LINES = {"Subir al principio de la página.", "File extension and size",
+              "Archivo de extensión y tamaño", "*"}
+
+
+def is_junk(tag) -> bool:
+    """True if the tag's class or id mentions a junk word like 'cookie' or 'share'."""
+    if tag.attrs is None:  # already removed together with its parent
+        return False
+    names = " ".join(tag.get("class") or []) + " " + (tag.get("id") or "")
+    names = names.lower()
+    return any(word in names for word in JUNK_WORDS)
+
+
+def find_main_content(soup):
+    """Find the part of the page that holds the actual article."""
+    # inclusion.gob.es (Liferay): the page has several "journal-content-article"
+    # boxes (menu, social links, address...). The article is the one with the most text.
+    articles = soup.select(".journal-content-article")
+    if articles:
+        return max(articles, key=lambda box: len(box.get_text()))
+
+    # sede.agenciatributaria.gob.es and most other sites use <main>.
+    return soup.find("main") or soup.body or soup
+
+
+def html_to_text(html: str) -> str:
+    """Keep only the readable text of the page."""
+    soup = BeautifulSoup(html, "html.parser")
+
+    # 1. Remove parts of the page that are never useful content.
+    for tag in soup(JUNK_TAGS):
+        tag.decompose()
+    for tag in soup.find_all(is_junk):
+        tag.decompose()
+
+    # 2. Keep only the main article.
+    main = find_main_content(soup)
+
+    # 3. Put a line break around block tags, so paragraphs stay on separate lines
+    #    but words inside <strong> or <a> stay on the same line as the sentence.
+    for br in main.find_all("br"):
+        br.replace_with("\n")
+    # Tables: write each row on one line, with cells separated by " | ".
+    for row in main.find_all("tr"):
+        cells = [cell.get_text(" ", strip=True) for cell in row.find_all(["td", "th"])]
+        row.replace_with("\n" + " | ".join(cells) + "\n")
+    for tag in main.find_all(BLOCK_TAGS):
+        tag.insert_before("\n")
+        tag.insert_after("\n")
+    text = main.get_text()
+
+    # 4. Clean up each line (see clean_lines above).
+    return clean_lines(text)
+
+
+def save_text(source: dict, text: str) -> Path:
+    """Save the text with a small header so we always know where it came from."""
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    path = OUTPUT_DIR / f"{source['id']}.txt"
+    header = (
+        f"TITLE: {source['title']}\n"
+        f"AREA: {source['area']}\n"
+        f"URL: {source['url']}\n"
+        f"DOWNLOADED: {date.today().isoformat()}\n"
+        f"{'-' * 60}\n"
+    )
+    path.write_text(header + text, encoding="utf-8")
+    return path
+
+
+def main() -> None:
+    sources = load_sources()
+    print(f"Found {len(sources)} sources.\n")
+
+    ok, failed = 0, []
+    for source in sources:
+        print(f"Downloading: {source['id']} ...")
+        try:
+            response = download(source["url"])
+            if is_pdf(response):
+                text = pdf_to_text(response.content)  # .content = the raw file bytes
+            else:
+                response.encoding = response.apparent_encoding  # fixes accents (á, é, ñ) on some sites
+                text = html_to_text(response.text)
+            path = save_text(source, text)
+            print(f"  saved {len(text):,} characters to {path.relative_to(PROJECT_ROOT)}")
+            ok += 1
+        except Exception as error:  # keep going even if one page fails
+            print(f"  FAILED: {error}")
+            failed.append(source["id"])
+        time.sleep(1)  # one second between requests
+
+    print(f"\nDone: {ok} saved, {len(failed)} failed.")
+    if failed:
+        print("Failed sources:", ", ".join(failed))
+
+
+if __name__ == "__main__":
+    main()
