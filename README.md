@@ -22,7 +22,8 @@ The download script handles both web pages and PDF files.
 Requires Python 3.10+ (developed with 3.12; on macOS: `brew install python@3.12`).
 
 Dependencies (`requirements.txt`): `requests` (download), `beautifulsoup4` (clean HTML),
-`pypdf` (read PDFs), `truststore` (HTTPS certificate checks using your system, needed for inclusion.gob.es).
+`pypdf` (read PDFs), `truststore` (HTTPS certificate checks using your system, needed for inclusion.gob.es),
+`langchain-text-splitters` (split text into chunks).
 
 ```bash
 # 1. Create and activate a virtual environment
@@ -34,6 +35,9 @@ pip install -r requirements.txt
 
 # 3. Download the sources into data/raw/
 python scripts/download_sources.py
+
+# 4. Split the texts into chunks (saved to data/chunks/chunks.jsonl)
+python scripts/split_into_chunks.py
 ```
 
 ## Project structure
@@ -42,6 +46,8 @@ python scripts/download_sources.py
 data/
   sources.json        list of official pages to download
   raw/                downloaded text (not committed to git)
+  chunks/             chunks.jsonl, one chunk + metadata per line (not committed to git)
 scripts/
   download_sources.py  download + clean pages
+  split_into_chunks.py  split texts into chunks with source metadata
 ```
