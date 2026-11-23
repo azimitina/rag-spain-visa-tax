@@ -15,14 +15,14 @@ Metrics, per search mode:
 
 Search modes compared:
   english          embed the English question as-is
-  english+spanish  what ask.py does: also search with a Spanish rewrite and merge
+  english+spanish  what ask.py does: also search with Spanish rewrites and merge
 
 Run it from the project folder (needs OPENAI_API_KEY in .env and the Chroma DB):
     python scripts/eval_retrieval.py
 Cost: one short chat call per question for the Spanish rewrite, well under $0.01 total.
 """
 
-from ask import TOP_K, get_chat_model, retrieve, to_spanish_query
+from ask import TOP_K, get_chat_model, retrieve, to_spanish_queries
 from vector_store import get_vector_store
 
 # (question, set of source_ids that contain the answer)
@@ -47,10 +47,24 @@ GOLDEN_QUESTIONS = [
      {"visa-hoja-55-modificacion"}),
     ("What is the minimum salary for the EU Blue Card in 2026?",
      {"visa-uge-umbral-salarial-tarjeta-azul"}),
-    ("What happens to my highly qualified professional permit if I lose my job?",
-     {"visa-uge-altamente-cualificados-criterios"}),
+    ("What are the requirements for the highly qualified professional permit?",
+     {"visa-hoja-66-altamente-cualificados", "visa-uge-altamente-cualificados"}),
     ("Which permits are covered by Ley 14/2013?",
      {"visa-uge-ley-14-2013"}),
+    ("What are the requirements for a self-employed (autónomo) residence and work permit?",
+     {"visa-hoja-14-residencia-trabajo-cuenta-propia"}),
+    ("Can I switch from the digital nomad permit to a regular self-employed permit?",
+     {"visa-uge-teletrabajadores-faqs", "visa-hoja-55-modificacion"}),
+    ("How do I renew a self-employed residence and work permit?",
+     {"visa-hoja-15-renovacion-cuenta-propia"}),
+    ("When am I considered a tax resident in Spain?",
+     {"tax-residencia-fiscal-persona-fisica"}),
+    ("How often does a self-employed person pay income tax in advance, and with which form?",
+     {"tax-autonomos-pagos-fraccionados-130"}),
+    ("Which expenses can a freelancer deduct from their income?",
+     {"tax-autonomos-irpf-rendimiento-neto"}),
+    ("Do I charge VAT to clients in other EU countries as a freelancer?",
+     {"tax-autonomos-iva-intracomunitarias"}),
 ]
 
 
@@ -69,13 +83,13 @@ def main() -> None:
     ranks: dict[str, list[int | None]] = {mode: [] for mode in modes}
 
     for question, expected in GOLDEN_QUESTIONS:
-        spanish_query = to_spanish_query(question, llm)
+        spanish_queries = to_spanish_queries(question, llm)
         results_by_mode = {
             "english": store.similarity_search_with_score(question, k=TOP_K),
-            "english+spanish": retrieve(question, spanish_query, store),
+            "english+spanish": retrieve(question, spanish_queries, store),
         }
         print(f"\nQ: {question}")
-        print(f"   Spanish query: {spanish_query}")
+        print(f"   Spanish queries: {' | '.join(spanish_queries)}")
         print(f"   expected: {', '.join(sorted(expected))}")
         for mode in modes:
             results = results_by_mode[mode]

@@ -6,6 +6,7 @@ What this script does:
   2. Deletes the old collection, so a rebuild never leaves stale or duplicate chunks
   3. Sends the chunk texts to OpenAI in batches; each comes back as a vector (embedding)
   4. Saves text + metadata + vector into data/chroma/, using chunk_id as the id
+     (each chunk's text starts with its page title, so every chunk knows its topic)
 
 Run it from the project folder (needs OPENAI_API_KEY in .env):
     python scripts/build_vector_store.py
@@ -24,12 +25,17 @@ from vector_store import CHROMA_DIR, CHUNKS_FILE, PROJECT_ROOT, get_vector_store
 BATCH_SIZE = 100
 
 
-def load_chunks() -> list[Document]:
+def load_chunks(path=CHUNKS_FILE) -> list[Document]:
     documents = []
-    with CHUNKS_FILE.open(encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         for line in f:
             row = json.loads(line)
-            documents.append(Document(page_content=row["text"], metadata=row["metadata"]))
+            # Put the page title on top of every chunk before embedding it. A chunk from the
+            # middle of a page ("Requisitos: ...") often doesn't say which permit it is
+            # about; with the title it does, so searches for that permit find it.
+            # Like adding a section heading back onto a paragraph you cut out of an article.
+            text = f"{row['metadata']['title']}\n\n{row['text']}"
+            documents.append(Document(page_content=text, metadata=row["metadata"]))
     return documents
 
 

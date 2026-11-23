@@ -68,6 +68,17 @@ def is_pdf(response: requests.Response) -> bool:
     return "application/pdf" in content_type or response.url.lower().endswith(".pdf")
 
 
+def choose_encoding(response: requests.Response) -> str:
+    """Pick the text encoding so accents (á, é, ñ) come out right.
+
+    Trust a page that says it's UTF-8 in its first bytes, otherwise let requests guess.
+    Some AEAT pages send no charset header, and the guess garbles "Económicas" into "EconÃ³micas".
+    """
+    if b"utf-8" in response.content[:3000].lower():
+        return "utf-8"
+    return response.apparent_encoding
+
+
 def clean_lines(text: str) -> str:
     """Tidy up each line: remove invisible soft hyphens, squash repeated spaces,
     and drop empty or junk lines."""
@@ -194,7 +205,7 @@ def main() -> None:
             if is_pdf(response):
                 text = pdf_to_text(response.content)  # .content = the raw file bytes
             else:
-                response.encoding = response.apparent_encoding  # fixes accents (á, é, ñ) on some sites
+                response.encoding = choose_encoding(response)
                 text = html_to_text(response.text)
             path = save_text(source, text)
             print(f"  saved {len(text):,} characters to {path.relative_to(PROJECT_ROOT)}")

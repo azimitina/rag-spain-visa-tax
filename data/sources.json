@@ -56,7 +56,7 @@
     {
         "id": "visa-uge-altamente-cualificados-criterios",
         "area": "visa",
-        "title": "UGE: criterios para profesionales altamente cualificados en casos de desempleo y jornada parcial (PDF)",
+        "title": "UGE: criterios de gestión tras la derogación de la figura \"inversores\" de la Ley 14/2013 (PDF; enlazado en la web de la UGE como \"Criterios para PAC en casos de desempleo y jornada parcial\")",
         "url": "https://inclusion.gob.es/documents/d/unidadgrandesempresas/250610-criterios-derogacion-inversores"
     },
     {
@@ -82,5 +82,101 @@
         "area": "tax",
         "title": "Manual de Tributación de No Residentes: régimen especial impatriados (art. 93 Ley IRPF)",
         "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/manual-tributacion-no-residentes/regimenes-opcionales/regimen-especial-impatriados.html"
+    },
+    {
+        "id": "visa-hoja-14-residencia-trabajo-cuenta-propia",
+        "area": "visa",
+        "title": "Hoja 14: Autorización inicial de residencia temporal y trabajo por cuenta propia",
+        "url": "https://inclusion.gob.es/web/migraciones/w/autorizacion-inicial-de-residencia-temporal-y-trabajo-por-cuenta-propia"
+    },
+    {
+        "id": "visa-hoja-15-renovacion-cuenta-propia",
+        "area": "visa",
+        "title": "Hoja 15: Renovación de la autorización de residencia temporal y trabajo por cuenta propia",
+        "url": "https://inclusion.gob.es/web/migraciones/w/15.-renovacion-de-la-autorizacion-de-residencia-temporal-y-trabajo-por-cuenta-propia"
+    },
+    {
+        "id": "visa-hoja-55-bis-modificacion-sin-trabajo",
+        "area": "visa",
+        "title": "Hoja 55 bis: Modificaciones desde situaciones de residencia que no habilitaban a trabajar",
+        "url": "https://inclusion.gob.es/web/migraciones/w/55-bis.-modificaciones-desde-situaciones-de-residencia-que-no-habilitaban-a-trabajar"
+    },
+    {
+        "id": "visa-hoja-66-altamente-cualificados",
+        "area": "visa",
+        "title": "Hoja 66: Autorización inicial de residencia y trabajo de profesionales altamente cualificados",
+        "url": "https://inclusion.gob.es/web/migraciones/w/66.-autorizacion-inicial-de-residencia-y-trabajo-de-profesionales-altamente-cualificados"
+    },
+    {
+        "id": "tax-residencia-fiscal-persona-fisica",
+        "area": "tax",
+        "title": "Agencia Tributaria: persona física residente en España (residencia fiscal, regla de los 183 días)",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/no-residentes/residencia-personas-fisicas-juridicas/persona-fisica-residente-espana.html"
+    },
+    {
+        "id": "tax-autonomos-alta-censal-036",
+        "area": "tax",
+        "title": "Manual de actividades económicas (autónomos): declaración censal, alta como empresario o profesional (modelo 036)",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/folleto-actividades-economicas/1-declaracion-censal.html"
+    },
+    {
+        "id": "tax-autonomos-irpf-regimenes",
+        "area": "tax",
+        "title": "Manual de actividades económicas (autónomos): IRPF de actividades económicas, métodos de estimación",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/folleto-actividades-economicas/3-impuesto-sobre-renta-personas-fisicas.html"
+    },
+    {
+        "id": "tax-autonomos-irpf-rendimiento-neto",
+        "area": "tax",
+        "title": "Manual de actividades económicas (autónomos): IRPF estimación directa, cálculo del rendimiento neto y gastos deducibles",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/folleto-actividades-economicas/3-impuesto-sobre-renta-personas-fisicas/3_4-estimacion-directa-normal/3_4_1-calculo-rendimiento-neto.html"
+    },
+    {
+        "id": "tax-autonomos-irpf-simplificada",
+        "area": "tax",
+        "title": "Manual de actividades económicas (autónomos): IRPF estimación directa simplificada, a quién se aplica",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/folleto-actividades-economicas/3-impuesto-sobre-renta-personas-fisicas/3_5-estimacion-directa-simplificada/3_5_1-quien-se-aplica.html"
+    },
+    {
+        "id": "tax-autonomos-pagos-fraccionados-130",
+        "area": "tax",
+        "title": "Manual de actividades económicas (autónomos): IRPF pagos fraccionados trimestrales (modelo 130)",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/folleto-actividades-economicas/3-impuesto-sobre-renta-personas-fisicas/3_7-pagos-fraccionados.html"
+    },
+    {
+        "id": "tax-autonomos-renta-anual",
+        "area": "tax",
+        "title": "Manual de actividades económicas (autónomos): IRPF declaración anual de la renta de actividades económicas",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/folleto-actividades-economicas/3-impuesto-sobre-renta-personas-fisicas/3_8-declaracion-anual-renta.html"
+    },
+    {
+        "id": "tax-autonomos-iva-regimen-general",
+        "area": "tax",
+        "title": "Manual de actividades económicas (autónomos): IVA régimen general, a quién se aplica",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/folleto-actividades-economicas/5-impuesto-sobre-valor-anadido/5_3-regimen-general/5_3_1-quien-se-aplica.html"
+    },
+    {
+        "id": "tax-autonomos-iva-modelos",
+        "area": "tax",
+        "title": "Manual de actividades económicas (autónomos): IVA modelos de autoliquidación (modelo 303 y resumen anual 390)",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/folleto-actividades-economicas/5-impuesto-sobre-valor-anadido/5_3-regimen-general/5_3_3-modelos-autoliquidaciones.html"
+    },
+    {
+        "id": "tax-autonomos-iva-intracomunitarias",
+        "area": "tax",
+        "title": "Manual de actividades económicas (autónomos): IVA operaciones intracomunitarias (clientes en otros países de la UE)",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/folleto-actividades-economicas/5-impuesto-sobre-valor-anadido/5_9-operaciones-intracomunitarias.html"
+    },
+    {
+        "id": "tax-autonomos-retenciones",
+        "area": "tax",
+        "title": "Manual de actividades económicas (autónomos): otras obligaciones fiscales, retenciones",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/folleto-actividades-economicas/7-otras-obligaciones-fiscales-retenciones.html"
+    },
+    {
+        "id": "tax-beckham-cuadro-resumen-2025",
+        "area": "tax",
+        "title": "Manual práctico de Renta 2025: cuadro resumen del régimen especial de trabajadores desplazados (Beckham, art. 93 Ley IRPF)",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c02-irpf-cuestiones-generales/sujecion-irpf-aspectos-personales/regimen-fiscal-especial-aplicable-trabajadores-desplazados/cuadro-resumen.html"
     }
 ]

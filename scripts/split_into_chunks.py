@@ -85,15 +85,8 @@ def load_document(path: Path) -> Document:
     return Document(page_content=text.strip(), metadata=metadata)
 
 
-def main() -> None:
-    files = sorted(RAW_DIR.glob("*.txt"))
-    if not files:
-        print("No files in data/raw/. Run this first: python scripts/download_sources.py")
-        return
-
-    documents = [load_document(path) for path in files]
-    print(f"Loaded {len(documents)} documents.\n")
-
+def make_chunks(documents: list[Document]) -> list[Document]:
+    """Split documents into chunks and give each one a stable id."""
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=CHUNK_SIZE,
         chunk_overlap=CHUNK_OVERLAP,
@@ -112,6 +105,23 @@ def main() -> None:
         counters[source_id] = index + 1
         chunk.metadata["chunk_index"] = index
         chunk.metadata["chunk_id"] = f"{source_id}#{index}"
+    return chunks
+
+
+def main() -> None:
+    files = sorted(RAW_DIR.glob("*.txt"))
+    if not files:
+        print("No files in data/raw/. Run this first: python scripts/download_sources.py")
+        return
+
+    documents = [load_document(path) for path in files]
+    print(f"Loaded {len(documents)} documents.\n")
+
+    chunks = make_chunks(documents)
+    counters: dict[str, int] = {}
+    for chunk in chunks:
+        source_id = chunk.metadata["source_id"]
+        counters[source_id] = counters.get(source_id, 0) + 1
 
     # Save as JSON Lines: one JSON object per line. Easy to read back, easy to inspect.
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)

@@ -15,7 +15,10 @@ All sources are official and listed in [`data/sources.json`](data/sources.json):
   highly qualified professionals criteria (unemployment / part-time), and the 2026 Blue Card salary thresholds
 
 The download script handles both web pages and PDF files.
-- Agencia Tributaria: Manual práctico de Renta 2025 and the non-residents manual
+- Ministerio de Inclusión: sheets for the self-employed permit and its renewal (14, 15), switches (55, 55 bis)
+  and highly qualified professionals (66)
+- Agencia Tributaria: Manual práctico de Renta 2025, the non-residents manual, tax residence rules,
+  and the Manual de actividades económicas (self-employed IRPF, modelo 130, VAT, withholding)
 
 ## Run it
 
@@ -53,14 +56,19 @@ python scripts/search_samples.py "your own question"
 
 # 8. Ask questions: answers in English and Spanish, citing the official pages
 python scripts/ask.py "What are the requirements for the digital nomad visa?"
-python scripts/ask.py            # interactive mode, type "quit" to stop
+python scripts/ask.py            # interactive chat: follow-up questions work, type "quit" to stop
 
 # 9. Test
-pytest                           # unit tests, no API key needed
-python scripts/eval_retrieval.py # checks search finds the right page for 12 known questions
+pytest                           # 32 unit tests for every script, no API key or network needed
+python scripts/eval_retrieval.py # checks search finds the right page for known questions
 ```
 
 The chat model defaults to `gpt-5.4-mini`; set `OPENAI_CHAT_MODEL=...` in `.env` to use another.
+
+How `ask.py` answers a question:
+1. In interactive mode it remembers the last few turns and rewrites a follow-up ("what about taxes?") into a full question.
+2. It turns the English question into Spanish search queries with official terms (one per side for comparisons and switches).
+3. It searches the vector database with all queries, keeps the best chunks (at most 3 per page) and asks the chat model to answer only from them, in English and Spanish, citing each page.
 
 ## Project structure
 
@@ -79,5 +87,9 @@ scripts/
   ask.py               answer a question in English + Spanish with cited sources
   eval_retrieval.py    measure how often search finds the right official page
 tests/
-  test_ask.py          unit tests for ask.py with a fake vector store
+  test_ask.py                unit tests for ask.py with a fake model and vector store
+  test_download_sources.py   HTML/PDF detection, text cleaning, encoding
+  test_split_into_chunks.py  file header parsing, chunk ids and sizes
+  test_build_vector_store.py chunk loading (page title on every chunk)
+  test_sources_and_eval.py   sources.json is valid; every eval question points at a real source
 ```
