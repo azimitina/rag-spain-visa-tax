@@ -25,40 +25,73 @@ Cost: one short chat call per question for the Spanish rewrite, well under $0.01
 from ask import TOP_K, get_chat_model, retrieve, to_spanish_queries
 from vector_store import get_vector_store
 
-# (question, set of source_ids that contain the answer)
-GOLDEN_QUESTIONS = [
+# (question, set of source_ids that contain the answer), grouped by the four parts the
+# app must cover for each visa. Each group is one column of the coverage grid in
+# docs/coverage.md. If a question fails, either search is weak or the page is missing.
+REQUIREMENTS = [
     ("What documents do I need to apply for the digital nomad visa?",
      {"visa-uge-teletrabajadores-documentacion-titular"}),
-    ("What documents does my family need to join me on a digital nomad permit?",
-     {"visa-uge-teletrabajadores-documentacion-familiares"}),
+    ("What are the requirements for an initial residence and work permit as an employee?",
+     {"visa-hoja-12-residencia-trabajo-cuenta-ajena"}),
+    ("What are the requirements for a self-employed (autónomo) residence and work permit?",
+     {"visa-hoja-14-residencia-trabajo-cuenta-propia"}),
+    ("What are the requirements for the highly qualified professional permit?",
+     {"visa-hoja-66-altamente-cualificados", "visa-uge-altamente-cualificados"}),
+    ("What is the minimum salary for the EU Blue Card in 2026?",
+     {"visa-uge-umbral-salarial-tarjeta-azul"}),
+    ("What are the requirements for a student stay in Spain?",
+     {"visa-hoja-01-estancia-estudios"}),
+    ("How much money do I need for the non-lucrative residence visa?",
+     {"visa-hoja-06-no-lucrativa"}),
+    ("What do I need for the entrepreneur visa for an innovative business?",
+     {"visa-uge-emprendedores", "visa-boe-ley-14-2013"}),
+    ("What are the requirements for arraigo sociolaboral?",
+     {"visa-hoja-29-arraigo-sociolaboral"}),
+    ("Which permits are covered by Ley 14/2013?",
+     {"visa-uge-ley-14-2013", "visa-boe-ley-14-2013"}),
+]
+
+SWITCHING = [
     ("Can I apply for the digital nomad permit while I'm already in Spain?",
      {"visa-uge-teletrabajadores-faqs", "visa-uge-teletrabajadores"}),
+    ("Can I switch from an employee work permit to a self-employed permit?",
+     {"visa-hoja-55-modificacion"}),
+    ("Can I switch from the digital nomad permit to a regular self-employed permit?",
+     {"visa-uge-teletrabajadores-faqs", "visa-hoja-55-modificacion"}),
+    ("Can I change from a student stay to a work permit after finishing my studies?",
+     {"visa-hoja-58-modificacion-desde-estudios"}),
+    ("Can I switch from non-lucrative residence to a work permit?",
+     {"visa-hoja-55-bis-modificacion-sin-trabajo"}),
+    ("Who can get the job search permit after finishing studies in Spain?",
+     {"visa-hoja-20-busqueda-empleo", "visa-hoja-58-modificacion-desde-estudios"}),
+    ("How many years of residence do I need for long-term residence?",
+     {"visa-hoja-49-larga-duracion"}),
+]
+
+FAMILY = [
+    ("What documents does my family need to join me on a digital nomad permit?",
+     {"visa-uge-teletrabajadores-documentacion-familiares"}),
+    ("Can I bring my spouse and children to Spain on a work permit (family reunification)?",
+     {"visa-hoja-08-reagrupacion-familiar"}),
+    ("I am married to a Spanish citizen. Which residence permit can I get?",
+     {"visa-hoja-18-familiares-espanoles", "visa-hoja-62-tarjeta-familiar-ue"}),
+    ("How much extra income do I need per family member for the non-lucrative visa?",
+     {"visa-hoja-06-no-lucrativa"}),
+]
+
+TAXES = [
     ("Who can apply for the Beckham law tax regime?",
-     {"tax-regimen-impatriados-beckham"}),
+     {"tax-regimen-impatriados-beckham", "tax-beckham-cuadro-resumen-2025"}),
+    ("How do I opt into the Beckham regime with form 149?",
+     {"tax-modelo-149-beckham"}),
+    ("When am I considered a tax resident in Spain?",
+     {"tax-residencia-fiscal-persona-fisica"}),
+    ("What tax rate do non-residents pay in Spain?",
+     {"tax-irnr-tipos-gravamen"}),
     ("Do I have to file a Spanish income tax return?",
      {"tax-renta-2025-obligacion-declarar"}),
     ("When is the deadline to file the 2025 income tax return?",
      {"tax-renta-2025-plazos"}),
-    ("What are the requirements for an initial residence and work permit as an employee?",
-     {"visa-hoja-12-residencia-trabajo-cuenta-ajena"}),
-    ("How do I renew my residence and work permit as an employee?",
-     {"visa-hoja-13-renovacion-residencia-trabajo"}),
-    ("Can I switch from an employee work permit to a self-employed permit?",
-     {"visa-hoja-55-modificacion"}),
-    ("What is the minimum salary for the EU Blue Card in 2026?",
-     {"visa-uge-umbral-salarial-tarjeta-azul"}),
-    ("What are the requirements for the highly qualified professional permit?",
-     {"visa-hoja-66-altamente-cualificados", "visa-uge-altamente-cualificados"}),
-    ("Which permits are covered by Ley 14/2013?",
-     {"visa-uge-ley-14-2013"}),
-    ("What are the requirements for a self-employed (autónomo) residence and work permit?",
-     {"visa-hoja-14-residencia-trabajo-cuenta-propia"}),
-    ("Can I switch from the digital nomad permit to a regular self-employed permit?",
-     {"visa-uge-teletrabajadores-faqs", "visa-hoja-55-modificacion"}),
-    ("How do I renew a self-employed residence and work permit?",
-     {"visa-hoja-15-renovacion-cuenta-propia"}),
-    ("When am I considered a tax resident in Spain?",
-     {"tax-residencia-fiscal-persona-fisica"}),
     ("How often does a self-employed person pay income tax in advance, and with which form?",
      {"tax-autonomos-pagos-fraccionados-130"}),
     ("Which expenses can a freelancer deduct from their income?",
@@ -66,6 +99,26 @@ GOLDEN_QUESTIONS = [
     ("Do I charge VAT to clients in other EU countries as a freelancer?",
      {"tax-autonomos-iva-intracomunitarias"}),
 ]
+
+DURATION = [
+    ("How long is the digital nomad residence permit valid?",
+     {"visa-uge-teletrabajadores-faqs", "visa-boe-ley-14-2013", "visa-uge-ley-14-2013"}),
+    ("How do I renew my residence and work permit as an employee?",
+     {"visa-hoja-13-renovacion-residencia-trabajo"}),
+    ("How do I renew a self-employed residence and work permit?",
+     {"visa-hoja-15-renovacion-cuenta-propia"}),
+    ("How long does the job search permit last?",
+     {"visa-hoja-20-busqueda-empleo"}),
+]
+
+GROUPS = {
+    "requirements": REQUIREMENTS,
+    "switching": SWITCHING,
+    "family": FAMILY,
+    "taxes": TAXES,
+    "duration": DURATION,
+}
+GOLDEN_QUESTIONS = [q for group in GROUPS.values() for q in group]
 
 
 def rank_of_expected(results, expected: set[str]) -> int | None:
@@ -100,16 +153,29 @@ def main() -> None:
             status = f"rank {rank}" if rank else "MISSING"
             print(f"   {mode:<16} {status:<8} top hit: {top} ({top_similarity:.2f})")
 
-    n = len(GOLDEN_QUESTIONS)
     print("\n" + "=" * 60)
-    print(f"{'mode':<16} {'hit@1':>7} {'hit@' + str(TOP_K):>7} {'MRR':>7}")
-    for mode in modes:
-        r = ranks[mode]
-        hit1 = sum(1 for x in r if x == 1) / n
-        hitk = sum(1 for x in r if x) / n
-        mrr = sum(1 / x for x in r if x) / n
-        print(f"{mode:<16} {hit1:>7.0%} {hitk:>7.0%} {mrr:>7.2f}")
+    print_scores("ALL", ranks)
+    # Per part of the coverage grid (english+spanish only, which is what ask.py uses).
+    print(f"\n{'part':<16} {'hit@1':>7} {'hit@' + str(TOP_K):>7} {'MRR':>7}")
+    start = 0
+    for name, group in GROUPS.items():
+        part = ranks["english+spanish"][start:start + len(group)]
+        start += len(group)
+        print(score_line(name, part))
 
+
+def score_line(label: str, r: list[int | None]) -> str:
+    n = len(r)
+    hit1 = sum(1 for x in r if x == 1) / n
+    hitk = sum(1 for x in r if x) / n
+    mrr = sum(1 / x for x in r if x) / n
+    return f"{label:<16} {hit1:>7.0%} {hitk:>7.0%} {mrr:>7.2f}"
+
+
+def print_scores(title: str, ranks: dict[str, list[int | None]]) -> None:
+    print(f"{'mode':<16} {'hit@1':>7} {'hit@' + str(TOP_K):>7} {'MRR':>7}   ({len(GOLDEN_QUESTIONS)} questions)")
+    for mode, r in ranks.items():
+        print(score_line(mode, r))
 
 if __name__ == "__main__":
     main()

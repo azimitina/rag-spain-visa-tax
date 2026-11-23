@@ -60,7 +60,7 @@ python scripts/ask.py            # interactive chat: follow-up questions work, t
 
 # 9. Test
 pytest                           # 32 unit tests for every script, no API key or network needed
-python scripts/eval_retrieval.py # checks search finds the right page for known questions
+python scripts/eval_retrieval.py # checks search finds the right page for 34 known questions, scored per part of docs/coverage.md
 ```
 
 The chat model defaults to `gpt-5.4-mini`; set `OPENAI_CHAT_MODEL=...` in `.env` to use another.
@@ -78,6 +78,8 @@ data/
   raw/                downloaded text (not committed to git)
   chunks/             chunks.jsonl, one chunk + metadata per line (not committed to git)
   chroma/             local vector database, rebuilt from chunks.jsonl (not committed to git)
+docs/
+  coverage.md         which official page answers each visa × requirements / switching / family / taxes / duration
 scripts/
   download_sources.py  download + clean pages
   split_into_chunks.py split texts into chunks with source metadata

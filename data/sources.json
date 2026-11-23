@@ -178,5 +178,89 @@
         "area": "tax",
         "title": "Manual práctico de Renta 2025: cuadro resumen del régimen especial de trabajadores desplazados (Beckham, art. 93 Ley IRPF)",
         "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c02-irpf-cuestiones-generales/sujecion-irpf-aspectos-personales/regimen-fiscal-especial-aplicable-trabajadores-desplazados/cuadro-resumen.html"
+    },
+    {
+        "id": "visa-hoja-01-estancia-estudios",
+        "area": "visa",
+        "title": "Hoja 1: Autorización de estancia por estudios",
+        "url": "https://inclusion.gob.es/web/migraciones/w/estancia-por-estudios"
+    },
+    {
+        "id": "visa-hoja-04-bis-estudiantes-trabajo",
+        "area": "visa",
+        "title": "Hoja 4 bis: Acceso al empleo de titulares de estancia por estudios",
+        "url": "https://inclusion.gob.es/web/migraciones/w/hoja-4-bis-acceso-al-empleo-de-las-personas-titulares-de-una-autorizacion-de-estancia-de-larga-duracion-por-estudios-movilidad-de-alumnos-servicios-de-voluntariado-o-actividades-formativas"
+    },
+    {
+        "id": "visa-hoja-58-modificacion-desde-estudios",
+        "area": "visa",
+        "title": "Hoja 58: Modificaciones desde autorizaciones de estancia por estudios",
+        "url": "https://inclusion.gob.es/web/migraciones/w/58.-modificaciones-desde-autorizaciones-de-estancia-por-estudios-superiores-ensenanza-secundaria-actividades-formativas-o-formacion-sanitaria-especializada"
+    },
+    {
+        "id": "visa-hoja-20-busqueda-empleo",
+        "area": "visa",
+        "title": "Hoja 20: Autorización de residencia para búsqueda de empleo o inicio de proyecto empresarial",
+        "url": "https://inclusion.gob.es/web/migraciones/w/20.-autorizacion-de-residencia-para-busqueda-de-empleo-o-inicio-de-proyecto-empresarial"
+    },
+    {
+        "id": "visa-hoja-06-no-lucrativa",
+        "area": "visa",
+        "title": "Hoja 6: Autorización inicial de residencia temporal no lucrativa",
+        "url": "https://inclusion.gob.es/web/migraciones/w/autorizacion-inicial-de-residencia-temporal-no-lucrativa"
+    },
+    {
+        "id": "visa-hoja-08-reagrupacion-familiar",
+        "area": "visa",
+        "title": "Hoja 8: Autorización de residencia temporal por reagrupación familiar",
+        "url": "https://inclusion.gob.es/web/migraciones/w/autorizacion-de-residencia-temporal-por-reagrupacion-familiar"
+    },
+    {
+        "id": "visa-hoja-18-familiares-espanoles",
+        "area": "visa",
+        "title": "Hoja 18: Autorización de residencia temporal de familiares de personas con nacionalidad española",
+        "url": "https://inclusion.gob.es/web/migraciones/w/18.-autorizacion-de-residencia-temporal-de-familiares-de-personas-con-nacionalidad-espanola"
+    },
+    {
+        "id": "visa-hoja-62-tarjeta-familiar-ue",
+        "area": "visa",
+        "title": "Hoja 62: Tarjeta de residencia de familiar de ciudadano de la Unión Europea",
+        "url": "https://inclusion.gob.es/web/migraciones/w/62.-tarjeta-de-residencia-de-familiar-de-ciudadano-de-la-union-europea"
+    },
+    {
+        "id": "visa-hoja-29-arraigo-sociolaboral",
+        "area": "visa",
+        "title": "Hoja 29: Autorización de residencia temporal por circunstancias excepcionales, arraigo sociolaboral",
+        "url": "https://inclusion.gob.es/web/migraciones/w/29.-autorizacion-de-residencia-temporal-por-circunstancias-excepcionales.-arraigo-sociolaboral."
+    },
+    {
+        "id": "visa-hoja-49-larga-duracion",
+        "area": "visa",
+        "title": "Hoja 49: Autorización de residencia de larga duración nacional",
+        "url": "https://inclusion.gob.es/web/migraciones/w/49.-autorizacion-de-residencia-de-larga-duracion-nacional"
+    },
+    {
+        "id": "visa-uge-emprendedores",
+        "area": "visa",
+        "title": "UGE: emprendedores, actividad empresarial innovadora (Ley 14/2013)",
+        "url": "https://www.inclusion.gob.es/web/unidadgrandesempresas/emprendedores"
+    },
+    {
+        "id": "tax-irnr-tipos-gravamen",
+        "area": "tax",
+        "title": "Agencia Tributaria: tipos de gravamen del IRNR sin establecimiento permanente (no residentes)",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/no-residentes/irnr-sin-establecimiento-permanente/tipos-gravamen-irnr-sin-establecimiento-permanente.html"
+    },
+    {
+        "id": "tax-modelo-149-beckham",
+        "area": "tax",
+        "title": "Agencia Tributaria: modelo 149, opción por el régimen especial de trabajadores desplazados (Beckham)",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/procedimientoini/G606.shtml"
+    },
+    {
+        "id": "visa-boe-ley-14-2013",
+        "area": "visa",
+        "title": "BOE: Ley 14/2013, de apoyo a los emprendedores y su internacionalización (texto consolidado)",
+        "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2013-10074"
     }
 ]
