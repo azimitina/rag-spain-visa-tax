@@ -24,7 +24,8 @@ Requires Python 3.10+ (developed with 3.12; on macOS: `brew install python@3.12`
 Dependencies (`requirements.txt`): `requests` (download), `beautifulsoup4` (clean HTML),
 `pypdf` (read PDFs), `truststore` (HTTPS certificate checks using your system, needed for inclusion.gob.es),
 `langchain-text-splitters` (split text into chunks), `langchain-openai` (OpenAI embeddings),
-`langchain-chroma` (local vector database), `python-dotenv` (read the API key from `.env`).
+`langchain-chroma` (local vector database), `python-dotenv` (read the API key from `.env`),
+`pytest` (unit tests).
 
 ```bash
 # 1. Create and activate a virtual environment
@@ -49,7 +50,17 @@ python scripts/build_vector_store.py
 # 7. Try a few sample questions and see which chunks come back
 python scripts/search_samples.py
 python scripts/search_samples.py "your own question"
+
+# 8. Ask questions: answers in English and Spanish, citing the official pages
+python scripts/ask.py "What are the requirements for the digital nomad visa?"
+python scripts/ask.py            # interactive mode, type "quit" to stop
+
+# 9. Test
+pytest                           # unit tests, no API key needed
+python scripts/eval_retrieval.py # checks search finds the right page for 12 known questions
 ```
+
+The chat model defaults to `gpt-5.4-mini`; set `OPENAI_CHAT_MODEL=...` in `.env` to use another.
 
 ## Project structure
 
@@ -65,4 +76,8 @@ scripts/
   vector_store.py      shared embeddings + Chroma settings
   build_vector_store.py embed all chunks into the vector database
   search_samples.py    search the vector database with sample questions
+  ask.py               answer a question in English + Spanish with cited sources
+  eval_retrieval.py    measure how often search finds the right official page
+tests/
+  test_ask.py          unit tests for ask.py with a fake vector store
 ```
