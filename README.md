@@ -59,7 +59,7 @@ python scripts/ask.py "What are the requirements for the digital nomad visa?"
 python scripts/ask.py            # interactive chat: follow-up questions work, type "quit" to stop
 
 # 9. Test
-pytest                           # 32 unit tests for every script, no API key or network needed
+pytest                           # unit tests for every script and the coverage grid, no API key or network needed
 python scripts/eval_retrieval.py # checks search finds the right page for 34 known questions, scored per part of docs/coverage.md
 ```
 
@@ -94,4 +94,5 @@ tests/
   test_split_into_chunks.py  file header parsing, chunk ids and sizes
   test_build_vector_store.py chunk loading (page title on every chunk)
   test_sources_and_eval.py   sources.json is valid; every eval question points at a real source
+  test_coverage.py           docs/coverage.md has every core visa and part, and matches sources.json
 ```
