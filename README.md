@@ -19,6 +19,10 @@ The download script handles both web pages and PDF files.
   and highly qualified professionals (66)
 - Agencia Tributaria: Manual práctico de Renta 2025, the non-residents manual, tax residence rules,
   and the Manual de actividades económicas (self-employed IRPF, modelo 130, VAT, withholding)
+- Ministerio de Inclusión: family sheets (family reunification, renewal, family of EU citizens, students' family)
+- Seguridad Social: 2026 contribution rates for the self-employed (RETA) and employees (régimen general),
+  and who must join RETA. seg-social.es blocks scripts, so these pages are saved by hand in
+  [`data/manual/`](data/manual/) and picked up by `split_into_chunks.py` together with the downloads.
 
 ## Run it
 
@@ -60,7 +64,7 @@ python scripts/ask.py            # interactive chat: follow-up questions work, t
 
 # 9. Test
 pytest                           # unit tests for every script and the coverage grid, no API key or network needed
-python scripts/eval_retrieval.py # checks search finds the right page for 34 known questions, scored per part of docs/coverage.md
+python scripts/eval_retrieval.py # checks search finds the right page for the known questions, scored per part of docs/coverage.md
 ```
 
 The chat model defaults to `gpt-5.4-mini`; set `OPENAI_CHAT_MODEL=...` in `.env` to use another.
@@ -68,13 +72,17 @@ The chat model defaults to `gpt-5.4-mini`; set `OPENAI_CHAT_MODEL=...` in `.env`
 How `ask.py` answers a question:
 1. In interactive mode it remembers the last few turns and rewrites a follow-up ("what about taxes?") into a full question.
 2. It turns the English question into Spanish search queries with official terms (one per side for comparisons and switches).
-3. It searches the vector database with all queries, keeps the best chunks (at most 3 per page) and asks the chat model to answer only from them, in English and Spanish, citing each page.
+3. It searches with every query in two ways: by meaning (vector database) and by exact words
+   (keyword search, good for terms like "modelo 149" or "RETA"). The two ranked lists are merged
+   with Reciprocal Rank Fusion: a chunk near the top of either list ends up near the top.
+4. It keeps the best chunks (at most 3 per page) and asks the chat model to answer only from them, in English and Spanish, citing each page.
 
 ## Project structure
 
 ```
 data/
   sources.json        list of official pages to download
+  manual/             hand-saved official pages that block scripts (committed to git)
   raw/                downloaded text (not committed to git)
   chunks/             chunks.jsonl, one chunk + metadata per line (not committed to git)
   chroma/             local vector database, rebuilt from chunks.jsonl (not committed to git)
@@ -86,12 +94,14 @@ scripts/
   vector_store.py      shared embeddings + Chroma settings
   build_vector_store.py embed all chunks into the vector database
   search_samples.py    search the vector database with sample questions
+  keyword_search.py    exact-word (BM25) search over the chunks, merged with vector search in ask.py
   ask.py               answer a question in English + Spanish with cited sources
   eval_retrieval.py    measure how often search finds the right official page
 tests/
   test_ask.py                unit tests for ask.py with a fake model and vector store
+  test_keyword_search.py     keyword search: exact terms, rare words, accents
   test_download_sources.py   HTML/PDF detection, text cleaning, encoding
-  test_split_into_chunks.py  file header parsing, chunk ids and sizes
+  test_split_into_chunks.py  file header parsing, chunk ids and sizes, hand-saved files
   test_build_vector_store.py chunk loading (page title on every chunk)
   test_sources_and_eval.py   sources.json is valid; every eval question points at a real source
   test_coverage.py           docs/coverage.md has every core visa and part, and matches sources.json

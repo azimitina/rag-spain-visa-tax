@@ -33,8 +33,11 @@ def test_sources_are_official_https_pages():
         assert url.hostname.endswith(".gob.es") or url.hostname in OFFICIAL_HOSTS, s["id"]
 
 
+MANUAL_IDS = {p.stem for p in (Path(__file__).resolve().parent.parent / "data" / "manual").glob("*.txt")}
+
+
 def test_every_eval_question_expects_a_real_source():
-    ids = {s["id"] for s in SOURCES}
+    ids = {s["id"] for s in SOURCES} | MANUAL_IDS  # downloaded or hand-saved
     for question, expected in GOLDEN_QUESTIONS:
         assert expected <= ids, f"{question!r} expects unknown source(s): {expected - ids}"
 
@@ -54,3 +57,7 @@ def test_eval_groups_cover_the_four_parts():
     from eval_retrieval import GROUPS
     assert {"requirements", "switching", "family", "taxes", "duration"} <= GROUPS.keys()
     assert all(len(group) >= 3 for group in GROUPS.values())
+
+
+def test_manual_sources_dont_clash_with_downloaded_ids():
+    assert not MANUAL_IDS & {s["id"] for s in SOURCES}

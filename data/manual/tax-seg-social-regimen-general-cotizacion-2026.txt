@@ -1,0 +1,38 @@
+TITLE: Seguridad Social: Régimen General (trabajadores por cuenta ajena), bases y tipos de cotización 2026
+AREA: tax
+URL: https://www.seg-social.es/wps/portal/wss/internet/Trabajadores/CotizacionRecaudacionTrabajadores/36537
+DOWNLOADED: 2026-11-23
+------------------------------------------------------------
+Régimen General de la Seguridad Social
+AÑO 2026
+BASES DE COTIZACIÓN CONTINGENCIAS COMUNES (grupo de cotización | categorías profesionales | base mínima | base máxima)
+1 | Ingenieros y Licenciados. Personal de alta dirección no incluido en el artículo 1.3.c) del Estatuto de los Trabajadores | 1.989,30 euros/mes | 5.101,20 euros/mes
+2 | Ingenieros Técnicos, Peritos y Ayudantes Titulados | 1.649,70 euros/mes | 5.101,20 euros/mes
+3 | Jefes Administrativos y de Taller | 1.435,20 euros/mes | 5.101,20 euros/mes
+4 | Ayudantes no Titulados | 1.424,40 euros/mes | 5.101,20 euros/mes
+5 | Oficiales Administrativos | 1.424,40 euros/mes | 5.101,20 euros/mes
+6 | Subalternos | 1.424,40 euros/mes | 5.101,20 euros/mes
+7 | Auxiliares Administrativos | 1.424,40 euros/mes | 5.101,20 euros/mes
+8 | Oficiales de primera y segunda | 47,48 euros/día | 170,04 euros/día
+9 | Oficiales de tercera y Especialistas | 47,48 euros/día | 170,04 euros/día
+10 | Peones | 47,48 euros/día | 170,04 euros/día
+11 | Personas trabajadoras menores de dieciocho años, cualquiera que sea su categoría profesional | 47,48 euros/día | 170,04 euros/día
+
+TIPOS DE COTIZACIÓN (%) (contingencias | empresa | trabajador | total)
+Comunes | 23,60 | 4,70 | 28,30
+Horas Extraordinarias Fuerza Mayor | 12,00 | 2,00 | 14,00
+Resto Horas Extraordinarias | 23,60 | 4,70 | 28,30
+Accidentes de Trabajo y Enfermedades Profesionales: tarifa de primas a cargo exclusivo del empresario (disposición adicional sexagésima primera del Real Decreto Legislativo 8/2015).
+Tipo de cotización aplicable durante el año 2026 por IT por contingencias comunes: 1,55 %, del que el 1,30% será a cargo de la empresa, y el 0,25 % a cargo del trabajador.
+Los contratos de duración determinada por tiempo inferior a 30 días tendrán una cotización adicional a cargo del empresario que se abonará a su finalización, y que durante el año 2026 tendrá un importe de 33,62 euros.
+
+DESEMPLEO (empresa | trabajadores | total)
+Tipo general (contratación indefinida, incluidos indefinidos a tiempo parcial y fijos discontinuos, y otros contratos citados) | 5,50 | 1,55 | 7,05
+Contrato duración determinada a tiempo completo o a tiempo parcial | 6,70 | 1,60 | 8,30
+FOGASA | 0,20 empresa | total 0,20
+FORMACIÓN PROFESIONAL | 0,60 empresa | 0,10 trabajador | total 0,70
+Topes de cotización de accidentes de trabajo y enfermedades profesionales: máximo 5.101,20 euros, mínimo 1.424,40 euros.
+Contrato de trabajo a tiempo parcial, base mínima por hora: grupo 1: 11,98; grupo 2: 9,94; grupo 3: 8,65; grupos 4 a 11: 8,58.
+
+SALARIO MÍNIMO INTERPROFESIONAL (SMI) 2026: diario 40,70 euros; mensual 1.221,00 euros; anual 17.094,00 euros.
+INDICADOR PÚBLICO DE RENTAS DE EFECTOS MÚLTIPLES (IPREM) 2026: diario 20 euros; mensual 600 euros; anual 7.200 euros.

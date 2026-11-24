@@ -49,3 +49,26 @@ def test_make_chunks_respects_chunk_size_and_keeps_metadata():
     assert all(len(c.page_content) <= CHUNK_SIZE for c in chunks)
     assert all(c.metadata["source_id"] == "a" for c in chunks)
     assert all("start_index" in c.metadata for c in chunks)
+
+
+def test_find_source_files_includes_hand_saved_pages(tmp_path):
+    from split_into_chunks import find_source_files
+    raw, manual = tmp_path / "raw", tmp_path / "manual"
+    raw.mkdir()
+    manual.mkdir()
+    (raw / "visa-b.txt").write_text("x")
+    (manual / "tax-a.txt").write_text("x")
+    (manual / "README.md").write_text("not a source")
+    assert [p.name for p in find_source_files(raw, manual)] == ["tax-a.txt", "visa-b.txt"]
+
+
+def test_manual_files_have_a_valid_header():
+    from pathlib import Path
+    from split_into_chunks import MANUAL_DIR
+    files = list(Path(MANUAL_DIR).glob("*.txt"))
+    assert files, "expected hand-saved Seguridad Social pages in data/manual/"
+    for path in files:
+        doc = load_document(path)
+        assert doc.metadata["title"] and doc.metadata["url"].startswith("https://"), path.name
+        assert doc.metadata["area"] in {"visa", "tax"}, path.name
+        assert len(doc.page_content) > 500, path.name

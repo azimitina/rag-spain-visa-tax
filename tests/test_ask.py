@@ -38,13 +38,39 @@ def test_retrieve_searches_english_and_every_spanish_query():
 
 
 def test_retrieve_merges_dedupes_and_keeps_best_distance():
-    a, b, c = make_doc("a"), make_doc("b"), make_doc("c")
+    a, b, c = make_doc("a", "pa"), make_doc("b", "pb"), make_doc("c", "pc")
     store = FakeStore({
         "english": [(a, 0.5), (b, 0.6)],
         "spanish": [(a, 0.2), (c, 0.4)],  # "a" again, but closer this time
     })
     results = retrieve("english", ["spanish"], store)
-    assert [(doc.metadata["chunk_id"], d) for doc, d in results] == [("a", 0.2), ("c", 0.4), ("b", 0.6)]
+    assert results[0] == (a, 0.2)  # #1 in both lists, best distance kept
+    assert {doc.metadata["chunk_id"] for doc, _ in results[1:]} == {"b", "c"}
+    assert len(results) == 3  # no duplicates
+
+
+class FakeKeywordIndex:
+    def __init__(self, results_by_query):
+        self.results_by_query = results_by_query
+
+    def search(self, query, k):
+        return self.results_by_query.get(query, [])[:k]
+
+
+def test_retrieve_adds_keyword_only_hits_without_distance():
+    a, kw = make_doc("a", "pa"), make_doc("kw", "modelo-149")
+    store = FakeStore({"english": [(a, 0.3)], "spanish": []})
+    keywords = FakeKeywordIndex({"spanish": [kw]})
+    results = retrieve("english", ["spanish"], store, keywords)
+    assert (kw, None) in results
+
+
+def test_retrieve_ranks_chunks_found_by_both_searches_first():
+    a, b = make_doc("a", "pa"), make_doc("b", "pb")
+    store = FakeStore({"english": [(a, 0.2), (b, 0.25)]})
+    keywords = FakeKeywordIndex({"english": [b]})  # keyword search also likes b
+    results = retrieve("english", [], store, keywords)
+    assert [doc.metadata["chunk_id"] for doc, _ in results] == ["b", "a"]
 
 
 def test_retrieve_returns_at_most_top_k():
@@ -182,3 +208,21 @@ def test_print_sources_lists_each_page_once_with_its_numbers(capsys):
     assert "[1][3] Title p1" in out
     assert "[2] Title p2" in out
     assert out.count("https://example.gob.es/p1") == 1
+
+
+def test_print_sources_marks_keyword_only_pages(capsys):
+    print_sources([(make_doc("a#0", "p1"), None)])
+    assert "keyword match" in capsys.readouterr().out
+
+
+def test_rewrite_prompt_keeps_switch_and_topic_rules():
+    # These rules decide which pages a switch or a two-topic question can find.
+    from ask import REWRITE_PROMPT as prompt
+    assert "requirements of permit B on its own" in prompt
+    assert "one query per topic" in prompt
+    assert "tramos de rendimientos netos" in prompt
+
+
+def test_system_prompt_asks_for_figures():
+    from ask import SYSTEM_PROMPT
+    assert "base x total rate" in SYSTEM_PROMPT

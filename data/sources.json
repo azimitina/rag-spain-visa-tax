@@ -262,5 +262,35 @@
         "area": "visa",
         "title": "BOE: Ley 14/2013, de apoyo a los emprendedores y su internacionalización (texto consolidado)",
         "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2013-10074"
+    },
+    {
+        "id": "visa-hoja-07-renovacion-no-lucrativa",
+        "area": "visa",
+        "title": "Hoja 7: Renovación de la autorización de residencia temporal no lucrativa",
+        "url": "https://inclusion.gob.es/web/migraciones/w/renovacion-de-la-autorizacion-de-residencia-temporal-no-lucrativa"
+    },
+    {
+        "id": "visa-hoja-11-residencia-independiente-reagrupados",
+        "area": "visa",
+        "title": "Hoja 11: Autorización de residencia independiente de familiares reagrupados",
+        "url": "https://inclusion.gob.es/web/migraciones/w/autorizacion-de-residencia-independiente-de-familiares-reagrupados."
+    },
+    {
+        "id": "visa-hoja-31-arraigo-familiar",
+        "area": "visa",
+        "title": "Hoja 31: Autorización de residencia temporal por circunstancias excepcionales, arraigo familiar",
+        "url": "https://inclusion.gob.es/web/migraciones/w/autorizacion-residencia-temporal-por-circunstancias-excepcionales.-arraigo-familiar"
+    },
+    {
+        "id": "visa-hoja-52-larga-duracion-familiares",
+        "area": "visa",
+        "title": "Hoja 52: Autorización de residencia de larga duración de los familiares del extranjero titular de residencia de larga duración",
+        "url": "https://inclusion.gob.es/web/migraciones/w/51.-residencia-de-larga-duracion-en-espana-del-residente-de-larga-duracion-ue-en-otro-eemm-de-la-ue-duplicar-0"
+    },
+    {
+        "id": "visa-hoja-57-modificacion-desde-familiar-ue",
+        "area": "visa",
+        "title": "Hoja 57: Modificación desde tarjeta de residencia de familiar de ciudadano de la Unión o de familiar de persona con nacionalidad española",
+        "url": "https://inclusion.gob.es/web/migraciones/w/57.-modificacion-desde-tarjeta-de-residencia-de-familiar-de-ciudadano-de-la-union-o-de-autorizacion-de-familiar-de-persona-con-nacionalidad-espanola"
     }
 ]

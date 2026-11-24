@@ -15,14 +15,15 @@ Metrics, per search mode:
 
 Search modes compared:
   english          embed the English question as-is
-  english+spanish  what ask.py does: also search with Spanish rewrites and merge
+  english+spanish  also search with Spanish rewrites and merge (vector only)
+  hybrid           what ask.py does: english+spanish plus keyword (BM25) search
 
 Run it from the project folder (needs OPENAI_API_KEY in .env and the Chroma DB):
     python scripts/eval_retrieval.py
 Cost: one short chat call per question for the Spanish rewrite, well under $0.01 total.
 """
 
-from ask import TOP_K, get_chat_model, retrieve, to_spanish_queries
+from ask import TOP_K, get_chat_model, get_keyword_index, retrieve, to_spanish_queries
 from vector_store import get_vector_store
 
 # (question, set of source_ids that contain the answer), grouped by the four parts the
@@ -77,6 +78,10 @@ FAMILY = [
      {"visa-hoja-18-familiares-espanoles", "visa-hoja-62-tarjeta-familiar-ue"}),
     ("How much extra income do I need per family member for the non-lucrative visa?",
      {"visa-hoja-06-no-lucrativa"}),
+    ("Can my reunited spouse get their own independent residence permit?",
+     {"visa-hoja-11-residencia-independiente-reagrupados"}),
+    ("Can the parent of a Spanish child get residence through arraigo familiar?",
+     {"visa-hoja-31-arraigo-familiar"}),
 ]
 
 TAXES = [
@@ -98,6 +103,12 @@ TAXES = [
      {"tax-autonomos-irpf-rendimiento-neto"}),
     ("Do I charge VAT to clients in other EU countries as a freelancer?",
      {"tax-autonomos-iva-intracomunitarias"}),
+    ("How much Social Security does an autónomo pay per month in 2026?",
+     {"tax-seg-social-reta-cotizacion-2026"}),
+    ("Do foreign self-employed workers have to register in RETA?",
+     {"tax-seg-social-reta-quien-incluido"}),
+    ("What percentage of salary goes to Social Security for employees?",
+     {"tax-seg-social-regimen-general-cotizacion-2026"}),
 ]
 
 DURATION = [
@@ -109,6 +120,8 @@ DURATION = [
      {"visa-hoja-15-renovacion-cuenta-propia"}),
     ("How long does the job search permit last?",
      {"visa-hoja-20-busqueda-empleo"}),
+    ("How do I renew a non-lucrative residence permit?",
+     {"visa-hoja-07-renovacion-no-lucrativa"}),
 ]
 
 GROUPS = {
@@ -132,7 +145,8 @@ def rank_of_expected(results, expected: set[str]) -> int | None:
 def main() -> None:
     store = get_vector_store()
     llm = get_chat_model()
-    modes = ["english", "english+spanish"]
+    keyword_index = get_keyword_index()
+    modes = ["english", "english+spanish", "hybrid"]
     ranks: dict[str, list[int | None]] = {mode: [] for mode in modes}
 
     for question, expected in GOLDEN_QUESTIONS:
@@ -140,6 +154,7 @@ def main() -> None:
         results_by_mode = {
             "english": store.similarity_search_with_score(question, k=TOP_K),
             "english+spanish": retrieve(question, spanish_queries, store),
+            "hybrid": retrieve(question, spanish_queries, store, keyword_index),
         }
         print(f"\nQ: {question}")
         print(f"   Spanish queries: {' | '.join(spanish_queries)}")
@@ -149,17 +164,16 @@ def main() -> None:
             rank = rank_of_expected(results, expected)
             ranks[mode].append(rank)
             top = results[0][0].metadata["source_id"]
-            top_similarity = 1 - results[0][1]
             status = f"rank {rank}" if rank else "MISSING"
-            print(f"   {mode:<16} {status:<8} top hit: {top} ({top_similarity:.2f})")
+            print(f"   {mode:<16} {status:<8} top hit: {top}")
 
     print("\n" + "=" * 60)
     print_scores("ALL", ranks)
-    # Per part of the coverage grid (english+spanish only, which is what ask.py uses).
+    # Per part of the coverage grid, for hybrid search (what ask.py uses).
     print(f"\n{'part':<16} {'hit@1':>7} {'hit@' + str(TOP_K):>7} {'MRR':>7}")
     start = 0
     for name, group in GROUPS.items():
-        part = ranks["english+spanish"][start:start + len(group)]
+        part = ranks["hybrid"][start:start + len(group)]
         start += len(group)
         print(score_line(name, part))
 

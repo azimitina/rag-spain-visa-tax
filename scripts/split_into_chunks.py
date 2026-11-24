@@ -13,7 +13,8 @@ Why chunks?
   only the few chunks relevant to the question.
 
 What this script does:
-  1. Reads every .txt file in data/raw/ (made by download_sources.py)
+  1. Reads every .txt file in data/raw/ (made by download_sources.py) and data/manual/
+     (pages saved by hand from a browser)
   2. Separates the header (TITLE, AREA, URL, DOWNLOADED) from the text
   3. Splits the text into chunks with LangChain's RecursiveCharacterTextSplitter
   4. Saves all chunks, with their metadata, to data/chunks/chunks.jsonl
@@ -30,6 +31,8 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter  # the split
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = PROJECT_ROOT / "data" / "raw"
+# Pages saved by hand from a browser (sites that block scripts), same file format.
+MANUAL_DIR = PROJECT_ROOT / "data" / "manual"
 OUTPUT_FILE = PROJECT_ROOT / "data" / "chunks" / "chunks.jsonl"
 
 # --- The two most important settings -------------------------------------------
@@ -85,6 +88,11 @@ def load_document(path: Path) -> Document:
     return Document(page_content=text.strip(), metadata=metadata)
 
 
+def find_source_files(raw_dir: Path = RAW_DIR, manual_dir: Path = MANUAL_DIR) -> list[Path]:
+    """All downloaded files plus the hand-saved ones, sorted by name."""
+    return sorted([*raw_dir.glob("*.txt"), *manual_dir.glob("*.txt")], key=lambda p: p.name)
+
+
 def make_chunks(documents: list[Document]) -> list[Document]:
     """Split documents into chunks and give each one a stable id."""
     splitter = RecursiveCharacterTextSplitter(
@@ -109,7 +117,7 @@ def make_chunks(documents: list[Document]) -> list[Document]:
 
 
 def main() -> None:
-    files = sorted(RAW_DIR.glob("*.txt"))
+    files = find_source_files()
     if not files:
         print("No files in data/raw/. Run this first: python scripts/download_sources.py")
         return
