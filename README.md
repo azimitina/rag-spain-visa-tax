@@ -1,108 +1,128 @@
 # Spain Visa & Tax Assistant (RAG)
 
-A question-answering app about Spanish visas, residence permits and personal taxes. It answers only from official government sources and cites the exact source for every answer.
+Ask a question in English about moving to or living in Spain, and get an answer in **English and Spanish**, built only from official government pages, with a link to the exact page behind each claim.
 
-> Not legal or tax advice. Always check the official source linked in each answer.
+It is built around the questions you actually face when you move to Spain on a visa:
 
-## Data sources
+| What you want to know | Example question |
+|---|---|
+| **Which visa fits me, and what it requires** | "What are the requirements for the digital nomad visa?" |
+| **Switching from one visa to another**: can I, what changes, what I need, how long it takes | "I'm a self-employed digital nomad. Can I switch to a regular autónomo permit, and what changes?" |
+| **Taxes and Social Security under that visa** | "As an autónomo, what taxes and Social Security do I pay?" / "How much is RETA in 2026?" |
+| **Bringing my family** | "Can my spouse and children come with me on a digital nomad visa?" |
+| **How long it lasts and how to renew** | "How long is the digital nomad permit, and how long after a switch?" |
 
-All sources are official and listed in [`data/sources.json`](data/sources.json):
+It is a chat, so follow-up questions work: ask about a switch, then just type "what about taxes?".
 
-- Ministerio de Inclusión: immigration information sheets (hojas informativas)
-- Unidad de Grandes Empresas (UGE): Ley 14/2013 permits — overview page, plus the pages for
-  international teleworkers (digital nomad visa) and highly qualified professionals / EU Blue Card
-- UGE official PDFs: digital nomad documentation (applicant and family members) and FAQs,
-  highly qualified professionals criteria (unemployment / part-time), and the 2026 Blue Card salary thresholds
+> Not legal or tax advice. Always check the official page linked in each answer.
 
-The download script handles both web pages and PDF files.
-- Ministerio de Inclusión: sheets for the self-employed permit and its renewal (14, 15), switches (55, 55 bis)
-  and highly qualified professionals (66)
-- Agencia Tributaria: Manual práctico de Renta 2025, the non-residents manual, tax residence rules,
-  and the Manual de actividades económicas (self-employed IRPF, modelo 130, VAT, withholding)
-- Ministerio de Inclusión: family sheets (family reunification, renewal, family of EU citizens, students' family)
-- Seguridad Social: 2026 contribution rates for the self-employed (RETA) and employees (régimen general),
-  and who must join RETA. seg-social.es blocks scripts, so these pages are saved by hand in
-  [`data/manual/`](data/manual/) and picked up by `split_into_chunks.py` together with the downloads.
+## How the pages are chunked
+
+Before search, every page is cut into small pieces ("chunks") so the model gets just the relevant paragraphs, not whole 40-page PDFs.
+
+| Setting | Value | Why |
+|---|---|---|
+| Splitter | LangChain `RecursiveCharacterTextSplitter` | Cuts at natural boundaries instead of every N characters |
+| Chunk size | 1,000 characters (about a paragraph or two) | Small enough to be precise, big enough to keep a rule and its conditions together |
+| Overlap | 150 characters | The end of one chunk repeats at the start of the next, so a sentence cut in two isn't lost |
+| Cut points, in order | blank line → new line → end of sentence → space | Prefers paragraph breaks and only falls back to smaller cuts when a paragraph is too long |
+| Page title on every chunk | e.g. "Hoja 14: Autorización inicial … por cuenta propia" | A chunk from the middle of a page still says which visa it is about |
+| Source details on every chunk | page id, title, URL, area | Used for the [1], [2] citations and links in each answer |
+
+The result is about 1,030 chunks (average about 810 characters). Each chunk gets a stable id (`source-id#number`), so rebuilding the database replaces chunks instead of duplicating them.
+
+## How a question is answered
+
+1. **Understand the follow-up.** In chat mode, a short follow-up ("what about taxes?") is rewritten into a full question using the last few turns.
+2. **Translate into official Spanish.** The English question becomes 1–3 Spanish search queries using the terms the government pages use (for example *digital nomad* → *teletrabajador de carácter internacional*, *switch* → *modificación*). A switch gets one query for the switch and one for the new visa's requirements.
+3. **Search two ways.** Every query searches by meaning (OpenAI embeddings in a local Chroma database) and by exact words (keyword search, good for terms like "modelo 130" or "RETA").
+4. **Merge and balance.** The two result lists are merged (Reciprocal Rank Fusion), with at most 3 pieces from the same page so one long page can't crowd out the rest.
+5. **Answer.** The chat model answers only from those pieces, in English and Spanish, citing each one as [1], [2]… and listing the official pages at the end. If the sources cover only part of the question, it says what is missing.
+
+## Official sources
+
+49 pages and PDFs, listed in [`data/sources.json`](data/sources.json), plus 3 hand-saved pages in [`data/manual/`](data/manual/):
+
+| Source | What it covers |
+|---|---|
+| Ministerio de Inclusión, immigration sheets (*hojas informativas*) | Requirements, switches (*modificación*), renewals and family permits (reagrupación, family of EU citizens, long-term residents) |
+| Unidad de Grandes Empresas (UGE) | Digital nomad and highly qualified professional permits (Ley 14/2013), document lists for applicants and family, FAQs |
+| Agencia Tributaria | Income tax return (Renta 2025), the Beckham regime, tax residence, non-residents, self-employed taxes (modelo 130, IVA) |
+| Seguridad Social | 2026 contribution rates for the self-employed (RETA) and employees, and who must join RETA |
+| BOE | Ley 14/2013 (full consolidated text) |
+
+[`docs/coverage.md`](docs/coverage.md) shows which official page answers each visa × requirements, switching, family, taxes and duration, and what is still missing.
+
+## Results
+
+Search is measured on 40 questions with a known right answer (`scripts/eval_retrieval.py`):
+
+| | English search only | Spanish queries + meaning and keyword search (current) |
+|---|---|---|
+| Right page ranked first | 70% | **68–75%** |
+| Right page in the top 10 | 95% | **98–100%** |
+| MRR (1.0 = always first) | 0.78 | **0.80–0.84** |
+
+Ranges are shown because the Spanish queries are written by the model and vary slightly between runs. By topic, requirements and switching score best; family questions are the weakest.
 
 ## Run it
 
-Requires Python 3.10+ (developed with 3.12; on macOS: `brew install python@3.12`).
-
-Dependencies (`requirements.txt`): `requests` (download), `beautifulsoup4` (clean HTML),
-`pypdf` (read PDFs), `truststore` (HTTPS certificate checks using your system, needed for inclusion.gob.es),
-`langchain-text-splitters` (split text into chunks), `langchain-openai` (OpenAI embeddings),
-`langchain-chroma` (local vector database), `python-dotenv` (read the API key from `.env`),
-`pytest` (unit tests).
+Needs Python 3.10+ (developed with 3.12) and an OpenAI API key.
 
 ```bash
-# 1. Create and activate a virtual environment
 python3.12 -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-
-# 2. Install dependencies
+source .venv/bin/activate              # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-
-# 3. Download the sources into data/raw/
-python scripts/download_sources.py
-
-# 4. Split the texts into chunks (saved to data/chunks/chunks.jsonl)
-python scripts/split_into_chunks.py
-
-# 5. Add your OpenAI API key to a .env file in the project folder (never committed)
-echo "OPENAI_API_KEY=sk-..." > .env
-
-# 6. Embed the chunks and store them in a local Chroma database (data/chroma/)
-python scripts/build_vector_store.py
-
-# 7. Try a few sample questions and see which chunks come back
-python scripts/search_samples.py
-python scripts/search_samples.py "your own question"
-
-# 8. Ask questions: answers in English and Spanish, citing the official pages
-python scripts/ask.py "What are the requirements for the digital nomad visa?"
-python scripts/ask.py            # interactive chat: follow-up questions work, type "quit" to stop
-
-# 9. Test
-pytest                           # unit tests for every script and the coverage grid, no API key or network needed
-python scripts/eval_retrieval.py # checks search finds the right page for the known questions, scored per part of docs/coverage.md
+echo "OPENAI_API_KEY=sk-..." > .env     # your key; .env is never committed
 ```
 
-The chat model defaults to `gpt-5.4-mini`; set `OPENAI_CHAT_MODEL=...` in `.env` to use another.
+Build the search index (once, and again after changing the sources):
 
-How `ask.py` answers a question:
-1. In interactive mode it remembers the last few turns and rewrites a follow-up ("what about taxes?") into a full question.
-2. It turns the English question into Spanish search queries with official terms (one per side for comparisons and switches).
-3. It searches with every query in two ways: by meaning (vector database) and by exact words
-   (keyword search, good for terms like "modelo 149" or "RETA"). The two ranked lists are merged
-   with Reciprocal Rank Fusion: a chunk near the top of either list ends up near the top.
-4. It keeps the best chunks (at most 3 per page) and asks the chat model to answer only from them, in English and Spanish, citing each page.
+| Command | What it does |
+|---|---|
+| `python scripts/download_sources.py` | Downloads the official pages and PDFs into `data/raw/` |
+| `python scripts/split_into_chunks.py` | Cuts them into small pieces (plus the hand-saved pages) |
+| `python scripts/build_vector_store.py` | Embeds the pieces into a local Chroma database |
 
-## Project structure
+Ask questions:
 
+```bash
+python scripts/ask.py                                              # chat: follow-ups work, type "quit" to stop
+python scripts/ask.py "How much is the monthly RETA payment in 2026?"  # one question
 ```
-data/
-  sources.json        list of official pages to download
-  manual/             hand-saved official pages that block scripts (committed to git)
-  raw/                downloaded text (not committed to git)
-  chunks/             chunks.jsonl, one chunk + metadata per line (not committed to git)
-  chroma/             local vector database, rebuilt from chunks.jsonl (not committed to git)
-docs/
-  coverage.md         which official page answers each visa × requirements / switching / family / taxes / duration
-scripts/
-  download_sources.py  download + clean pages
-  split_into_chunks.py split texts into chunks with source metadata
-  vector_store.py      shared embeddings + Chroma settings
-  build_vector_store.py embed all chunks into the vector database
-  search_samples.py    search the vector database with sample questions
-  keyword_search.py    exact-word (BM25) search over the chunks, merged with vector search in ask.py
-  ask.py               answer a question in English + Spanish with cited sources
-  eval_retrieval.py    measure how often search finds the right official page
-tests/
-  test_ask.py                unit tests for ask.py with a fake model and vector store
-  test_keyword_search.py     keyword search: exact terms, rare words, accents
-  test_download_sources.py   HTML/PDF detection, text cleaning, encoding
-  test_split_into_chunks.py  file header parsing, chunk ids and sizes, hand-saved files
-  test_build_vector_store.py chunk loading (page title on every chunk)
-  test_sources_and_eval.py   sources.json is valid; every eval question points at a real source
-  test_coverage.py           docs/coverage.md has every core visa and part, and matches sources.json
+
+The chat model is `gpt-5.4-mini` by default; set `OPENAI_CHAT_MODEL=...` in `.env` to use another.
+
+## Run the tests
+
+| Command | What it checks | Needs API key? |
+|---|---|---|
+| `pytest` | Unit tests for every script: search merging, keyword search, chunking, the sources list and the coverage grid. Uses a fake model and database. | No |
+| `python scripts/eval_retrieval.py` | Search quality on the 40 known questions (table above), per topic | Yes (a few cents) |
+
+```bash
+pytest          # 65 tests, about 2 seconds
+pytest -v       # one line per test
 ```
+
+## Adding sources
+
+- **A page that can be downloaded:** add it to `data/sources.json` (id, area, title, URL), then run the three build commands.
+- **A page that blocks scripts** (seg-social.es does): save its text in `data/manual/` with the same header as the downloaded files (TITLE, AREA, URL, DOWNLOADED), then run `split_into_chunks.py` and `build_vector_store.py`.
+
+## Layout
+
+| File | Role |
+|---|---|
+| `scripts/ask.py` | The assistant: follow-ups, Spanish queries, search, answer with citations |
+| `scripts/keyword_search.py` | Exact-word (BM25) search, merged with meaning search |
+| `scripts/vector_store.py` | Shared embeddings and Chroma settings |
+| `scripts/download_sources.py` | Downloads and cleans pages and PDFs |
+| `scripts/split_into_chunks.py` | Splits texts into chunks with source details |
+| `scripts/build_vector_store.py` | Embeds all chunks into the database |
+| `scripts/eval_retrieval.py` | Measures how often search finds the right page |
+| `scripts/search_samples.py` | Shows which chunks come back for a question (debugging) |
+| `data/sources.json` | The list of official pages |
+| `data/manual/` | Hand-saved official pages |
+| `docs/coverage.md` | Visa × topic coverage grid |
+| `tests/` | Unit tests (pytest) |
