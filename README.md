@@ -29,39 +29,41 @@ Before search, every page is cut into small pieces ("chunks") so the model gets 
 | Page title on every chunk | e.g. "Hoja 14: Autorización inicial … por cuenta propia" | A chunk from the middle of a page still says which visa it is about |
 | Source details on every chunk | page id, title, URL, area | Used for the [1], [2] citations and links in each answer |
 
-The result is about 1,030 chunks (average about 810 characters). Each chunk gets a stable id (`source-id#number`), so rebuilding the database replaces chunks instead of duplicating them.
+The result is about 1,080 chunks (average about 810 characters). Each chunk gets a stable id (`source-id#number`), so rebuilding the database replaces chunks instead of duplicating them.
 
 ## How a question is answered
 
 1. **Understand the follow-up.** In chat mode, a short follow-up ("what about taxes?") is rewritten into a full question using the last few turns.
-2. **Translate into official Spanish.** The English question becomes 1–3 Spanish search queries using the terms the government pages use (for example *digital nomad* → *teletrabajador de carácter internacional*, *switch* → *modificación*). A switch gets one query for the switch and one for the new visa's requirements.
+2. **Translate into official Spanish.** The English question becomes a few Spanish search queries using the terms the government pages use (for example *digital nomad* → *teletrabajador de carácter internacional*, *switch* → *modificación*). A switch gets one query for the switch and one for the new visa's requirements. A tax question is turned into the tax situations that fit the visa (digital nomad → Beckham regime, tax residence, RETA), and those searches only look at the tax pages, because the tax pages are organised by situation and don't name visas.
 3. **Search two ways.** Every query searches by meaning (OpenAI embeddings in a local Chroma database) and by exact words (keyword search, good for terms like "modelo 130" or "RETA").
 4. **Merge and balance.** The two result lists are merged (Reciprocal Rank Fusion), with at most 3 pieces from the same page so one long page can't crowd out the rest.
 5. **Answer.** The chat model answers only from those pieces, in English and Spanish, citing each one as [1], [2]… and listing the official pages at the end. If the sources cover only part of the question, it says what is missing.
 
 ## Official sources
 
-49 pages and PDFs, listed in [`data/sources.json`](data/sources.json), plus 3 hand-saved pages in [`data/manual/`](data/manual/):
+69 pages and PDFs, listed in [`data/sources.json`](data/sources.json), plus 5 hand-saved pages in [`data/manual/`](data/manual/):
 
 | Source | What it covers |
 |---|---|
 | Ministerio de Inclusión, immigration sheets (*hojas informativas*) | Requirements, switches (*modificación*), renewals and family permits (reagrupación, family of EU citizens, long-term residents) |
 | Unidad de Grandes Empresas (UGE) | Digital nomad and highly qualified professional permits (Ley 14/2013), document lists for applicants and family, FAQs |
-| Agencia Tributaria | Income tax return (Renta 2025), the Beckham regime, tax residence, non-residents, self-employed taxes (modelo 130, IVA) |
-| Seguridad Social | 2026 contribution rates for the self-employed (RETA) and employees, and who must join RETA |
+| Agencia Tributaria | Income tax return (Renta 2025), income tax brackets (state, savings, every region, and the Beckham 24% / 47% scale), the Beckham regime, tax residence, non-residents, self-employed taxes (modelo 130, IVA, and when services to clients abroad carry no Spanish VAT) |
+| Seguridad Social | 2026 contribution rates for the self-employed (RETA) and employees, who must join RETA, and the reduced fee for new autónomos (tarifa plana, €80/month for 2023–2025) |
 | BOE | Ley 14/2013 (full consolidated text) |
 
 [`docs/coverage.md`](docs/coverage.md) shows which official page answers each visa × requirements, switching, family, taxes and duration, and what is still missing.
 
 ## Results
 
-Search is measured on 40 questions with a known right answer (`scripts/eval_retrieval.py`):
+Search is measured on 44 questions with a known right answer (`scripts/eval_retrieval.py`):
 
 | | English search only | Spanish queries + meaning and keyword search (current) |
 |---|---|---|
-| Right page ranked first | 70% | **68–75%** |
-| Right page in the top 10 | 95% | **98–100%** |
-| MRR (1.0 = always first) | 0.78 | **0.80–0.84** |
+| Right page ranked first | 69% | **69–76%** |
+| Right page in the top 10 | 93% | **98–100%** |
+| MRR (1.0 = always first) | 0.77 | **0.80–0.84** |
+
+A second check asks nine tax questions about one visa or comparing several (including digital nomad employee vs self-employed digital nomad vs regular autónomo), and needs every relevant tax page (for example the Beckham regime, tax residence and RETA for a digital nomad, or the Beckham, state and Madrid scales for a highly qualified worker in Madrid) in the results: all nine pass.
 
 Ranges are shown because the Spanish queries are written by the model and vary slightly between runs. By topic, requirements and switching score best; family questions are the weakest.
 
@@ -91,17 +93,36 @@ python scripts/ask.py                                              # chat: follo
 python scripts/ask.py "How much is the monthly RETA payment in 2026?"  # one question
 ```
 
-The chat model is `gpt-5.4-mini` by default; set `OPENAI_CHAT_MODEL=...` in `.env` to use another.
+The chat model is `gpt-5.4-mini` by default (about $0.005 to $0.02 per question). Set `OPENAI_CHAT_MODEL=gpt-5.4` in `.env` for more careful comparisons, at about 7x the cost and a much slower answer.
+
+## Run the API
+
+```bash
+uvicorn api:app --app-dir scripts --reload
+```
+
+Open <http://127.0.0.1:8000/docs> to try it in the browser.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /health` | Is the server up, and how many chunks are in the search index (no paid calls) |
+| `POST /ask` | Takes `{"question": "...", "history": [{"question": "...", "answer": "..."}]}` (`history` is optional) and returns the answer in English and Spanish plus its sources |
+
+```bash
+curl -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json" -d '{"question": "How long is the digital nomad permit?"}'
+```
+
+The API keeps no state: for follow-ups, send earlier turns back as `history`, using `standalone_question` and `answer` from each response. Local dev servers on ports 5173 and 3000 are allowed by CORS; set a `CORS_ORIGINS` shell variable (comma-separated) to change that.
 
 ## Run the tests
 
 | Command | What it checks | Needs API key? |
 |---|---|---|
-| `pytest` | Unit tests for every script: search merging, keyword search, chunking, the sources list and the coverage grid. Uses a fake model and database. | No |
-| `python scripts/eval_retrieval.py` | Search quality on the 40 known questions (table above), per topic | Yes (a few cents) |
+| `pytest` | Unit tests for every script: search merging, keyword search, chunking, the sources list, the coverage grid and the API. Uses a fake model and database. | No |
+| `python scripts/eval_retrieval.py` | Search quality on the 44 known questions (table above), per topic | Yes (a few cents) |
 
 ```bash
-pytest          # 65 tests, about 2 seconds
+pytest          # 90 tests, about 2 seconds
 pytest -v       # one line per test
 ```
 
@@ -115,6 +136,7 @@ pytest -v       # one line per test
 | File | Role |
 |---|---|
 | `scripts/ask.py` | The assistant: follow-ups, Spanish queries, search, answer with citations |
+| `scripts/api.py` | Web API (FastAPI) around the assistant |
 | `scripts/keyword_search.py` | Exact-word (BM25) search, merged with meaning search |
 | `scripts/vector_store.py` | Shared embeddings and Chroma settings |
 | `scripts/download_sources.py` | Downloads and cleans pages and PDFs |

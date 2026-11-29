@@ -1,0 +1,151 @@
+"""
+Tests for the web API. TestClient calls the app in memory (like supertest for Express), and
+dependency_overrides swaps in a fake model and database, so there is no server, key or cost.
+"""
+
+import pytest
+from fastapi.testclient import TestClient
+from openai import OpenAIError
+
+from api import Services, app, get_origins, get_services, split_languages
+from ask import HISTORY_TURNS, group_sources
+from test_ask import AnyQueryStore, FakeKeywordIndex, ScriptedLLM, make_doc
+
+ANSWER = "## English\nYou need X [1]\n\n## Español\nNecesitas X [1]"
+
+
+class FakeCollection:
+    def __init__(self, count):
+        self._count = count
+
+    def count(self):
+        return self._count
+
+
+@pytest.fixture
+def make_client():
+    """Build a client with a scripted model. Cleans up after each test, like afterEach()."""
+    def build(replies=(), results=None, llm=None, chunks=3, keyword_index=None):
+        store = AnyQueryStore(results if results is not None else [(make_doc("a#0", "p1"), 0.2)])
+        store._collection = FakeCollection(chunks)
+        llm = llm or ScriptedLLM(replies)
+        app.dependency_overrides[get_services] = lambda: Services(store, llm, keyword_index)
+        return TestClient(app), llm  # not used as a context manager, so lifespan doesn't run
+    yield build
+    app.dependency_overrides.clear()
+
+
+def test_health_reports_chunks(make_client):
+    client, _ = make_client(chunks=3)
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "chunks": 3}
+
+
+def test_health_flags_an_empty_index(make_client):
+    client, _ = make_client(chunks=0)
+    assert client.get("/health").json() == {"status": "empty_index", "chunks": 0}
+
+
+def test_ask_returns_both_languages_and_grouped_sources(make_client):
+    client, llm = make_client(
+        ["consulta", ANSWER],
+        results=[(make_doc("a#0", "p1"), 0.25), (make_doc("b#0", "p2"), 0.5), (make_doc("a#1", "p1"), 0.6)],
+    )
+    response = client.post("/ask", json={"question": "  What do I need?  "})
+    assert response.status_code == 200
+    assert len(llm.calls) == 2  # no condense call without history
+    assert response.json() == {
+        "question": "What do I need?",
+        "standalone_question": "What do I need?",
+        "answer": ANSWER,
+        "answer_en": "You need X [1]",
+        "answer_es": "Necesitas X [1]",
+        "sources": [
+            {"numbers": [1, 3], "title": "Title p1", "url": "https://example.gob.es/p1", "similarity": 0.75},
+            {"numbers": [2], "title": "Title p2", "url": "https://example.gob.es/p2", "similarity": 0.5},
+        ],
+    }
+
+
+def test_ask_uses_the_keyword_index(make_client):
+    keywords = FakeKeywordIndex({"consulta": [make_doc("kw", "modelo-149")]})
+    client, _ = make_client(["consulta", ANSWER], results=[], keyword_index=keywords)
+    sources = client.post("/ask", json={"question": "Modelo 149?"}).json()["sources"]
+    assert [(s["title"], s["similarity"]) for s in sources] == [("Title modelo-149", None)]
+
+
+def test_ask_uses_history_for_follow_ups(make_client):
+    client, llm = make_client(["What are the taxes for an autónomo?", "consulta", ANSWER])
+    history = [{"question": "Requirements for autónomo?", "answer": "You need ..."}]
+    data = client.post("/ask", json={"question": "what about taxes?", "history": history}).json()
+    assert data["question"] == "what about taxes?"
+    assert data["standalone_question"] == "What are the taxes for an autónomo?"
+    assert "Requirements for autónomo?" in llm.calls[0][1].content
+
+
+def test_ask_only_uses_the_last_turns(make_client):
+    client, llm = make_client(["standalone", "consulta", ANSWER])
+    history = [{"question": f"q{i}", "answer": f"a{i}"} for i in range(HISTORY_TURNS + 1)]
+    client.post("/ask", json={"question": "more?", "history": history})
+    sent = llm.calls[0][1].content
+    assert "q0" not in sent
+    assert f"q{HISTORY_TURNS}" in sent
+
+
+@pytest.mark.parametrize("body", [
+    {},
+    {"question": ""},
+    {"question": "   "},
+    {"question": "x" * 1001},
+    {"question": "ok", "history": [{"question": "no answer"}]},
+])
+def test_bad_requests_are_rejected_before_calling_the_model(make_client, body):
+    client, llm = make_client()
+    assert client.post("/ask", json=body).status_code == 422
+    assert llm.calls == []
+
+
+def test_openai_failure_becomes_502_without_leaking_details(make_client):
+    class BrokenLLM:
+        def invoke(self, messages):
+            raise OpenAIError("secret details")
+
+    client, _ = make_client(llm=BrokenLLM())
+    response = client.post("/ask", json={"question": "hi"})
+    assert response.status_code == 502
+    assert "secret" not in response.text
+
+
+def preflight(client, origin):
+    return client.options("/ask", headers={
+        "Origin": origin,
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "content-type",
+    })
+
+
+def test_cors_allows_the_local_react_dev_server(make_client):
+    client, _ = make_client()
+    response = preflight(client, "http://localhost:5173")
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
+
+
+def test_cors_rejects_other_sites(make_client):
+    client, _ = make_client()
+    assert "access-control-allow-origin" not in preflight(client, "https://evil.example").headers
+
+
+def test_cors_origins_can_be_set_with_an_environment_variable(monkeypatch):
+    monkeypatch.setenv("CORS_ORIGINS", "https://a.com, https://b.com")
+    assert get_origins() == ["https://a.com", "https://b.com"]
+
+
+def test_split_languages_falls_back_to_english():
+    assert split_languages(ANSWER) == ("You need X [1]", "Necesitas X [1]")
+    assert split_languages("No headings here") == ("No headings here", "")
+
+
+def test_group_sources_keeps_keyword_only_pages_without_similarity():
+    assert group_sources([(make_doc("a#0", "p1"), None)])[0]["similarity"] is None

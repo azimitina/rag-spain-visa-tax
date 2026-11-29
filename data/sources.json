@@ -292,5 +292,125 @@
         "area": "visa",
         "title": "Hoja 57: Modificación desde tarjeta de residencia de familiar de ciudadano de la Unión o de familiar de persona con nacionalidad española",
         "url": "https://inclusion.gob.es/web/migraciones/w/57.-modificacion-desde-tarjeta-de-residencia-de-familiar-de-ciudadano-de-la-union-o-de-autorizacion-de-familiar-de-persona-con-nacionalidad-espanola"
+    },
+    {
+        "id": "tax-irpf-escala-general-estatal",
+        "area": "tax",
+        "title": "Manual práctico de Renta 2025: escala general estatal del IRPF (tipos por tramos de base liquidable general)",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c15-calculo-impuesto-determinacion-cuotas-integras/gravamen-base-liquidable-general/gravamen-estatal.html"
+    },
+    {
+        "id": "tax-irpf-escala-autonomica",
+        "area": "tax",
+        "title": "Manual práctico de Renta 2025: escala autonómica del IRPF (cada comunidad autónoma aprueba la suya)",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c15-calculo-impuesto-determinacion-cuotas-integras/gravamen-base-liquidable-general/gravamen-autonomico.html"
+    },
+    {
+        "id": "tax-irpf-escala-ahorro-estatal",
+        "area": "tax",
+        "title": "Manual práctico de Renta 2025: escala estatal del ahorro del IRPF (dividendos, intereses, ganancias)",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c15-calculo-impuesto-determinacion-cuotas-integras/gravamen-base-liquidable-ahorro/gravamen-estatal.html"
+    },
+    {
+        "id": "tax-beckham-escalas",
+        "area": "tax",
+        "title": "Manual práctico de Renta 2025: escalas del régimen especial de trabajadores desplazados (Beckham: 24% hasta 600.000 euros, 47% en adelante)",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c15-calculo-impuesto-determinacion-cuotas-integras/regimen-fiscal-especial-aplicable-trabajadores.html"
+    },
+    {
+        "id": "tax-irpf-escala-autonomica-andalucia",
+        "area": "tax",
+        "title": "Manual práctico de Renta 2025: escala autonómica del IRPF de Andalucía",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c15-calculo-impuesto-determinacion-cuotas-integras/gravamen-base-liquidable-general/gravamen-autonomico/comunidad-autonoma-andalucia.html"
+    },
+    {
+        "id": "tax-irpf-escala-autonomica-aragon",
+        "area": "tax",
+        "title": "Manual práctico de Renta 2025: escala autonómica del IRPF de Aragón",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c15-calculo-impuesto-determinacion-cuotas-integras/gravamen-base-liquidable-general/gravamen-autonomico/comunidad-autonoma-aragon.html"
+    },
+    {
+        "id": "tax-irpf-escala-autonomica-principado-asturias",
+        "area": "tax",
+        "title": "Manual práctico de Renta 2025: escala autonómica del IRPF de Principado de Asturias",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c15-calculo-impuesto-determinacion-cuotas-integras/gravamen-base-liquidable-general/gravamen-autonomico/comunidad-autonoma-principado-asturias.html"
+    },
+    {
+        "id": "tax-irpf-escala-autonomica-illes-balears",
+        "area": "tax",
+        "title": "Manual práctico de Renta 2025: escala autonómica del IRPF de Illes Balears",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c15-calculo-impuesto-determinacion-cuotas-integras/gravamen-base-liquidable-general/gravamen-autonomico/comunidad-autonoma-illes-balears.html"
+    },
+    {
+        "id": "tax-irpf-escala-autonomica-canarias",
+        "area": "tax",
+        "title": "Manual práctico de Renta 2025: escala autonómica del IRPF de Canarias",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c15-calculo-impuesto-determinacion-cuotas-integras/gravamen-base-liquidable-general/gravamen-autonomico/comunidad-autonoma-canarias.html"
+    },
+    {
+        "id": "tax-irpf-escala-autonomica-cantabria",
+        "area": "tax",
+        "title": "Manual práctico de Renta 2025: escala autonómica del IRPF de Cantabria",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c15-calculo-impuesto-determinacion-cuotas-integras/gravamen-base-liquidable-general/gravamen-autonomico/comunidad-autonoma-cantabria.html"
+    },
+    {
+        "id": "tax-irpf-escala-autonomica-castilla-mancha",
+        "area": "tax",
+        "title": "Manual práctico de Renta 2025: escala autonómica del IRPF de Castilla-La Mancha",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c15-calculo-impuesto-determinacion-cuotas-integras/gravamen-base-liquidable-general/gravamen-autonomico/comunidad-autonoma-castilla-mancha.html"
+    },
+    {
+        "id": "tax-irpf-escala-autonomica-castilla-leon",
+        "area": "tax",
+        "title": "Manual práctico de Renta 2025: escala autonómica del IRPF de Castilla y León",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c15-calculo-impuesto-determinacion-cuotas-integras/gravamen-base-liquidable-general/gravamen-autonomico/comunidad-castilla-leon.html"
+    },
+    {
+        "id": "tax-irpf-escala-autonomica-cataluna",
+        "area": "tax",
+        "title": "Manual práctico de Renta 2025: escala autonómica del IRPF de Cataluña",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c15-calculo-impuesto-determinacion-cuotas-integras/gravamen-base-liquidable-general/gravamen-autonomico/comunidad-autonoma-cataluna.html"
+    },
+    {
+        "id": "tax-irpf-escala-autonomica-extremadura",
+        "area": "tax",
+        "title": "Manual práctico de Renta 2025: escala autonómica del IRPF de Extremadura",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c15-calculo-impuesto-determinacion-cuotas-integras/gravamen-base-liquidable-general/gravamen-autonomico/comunidad-autonoma-extremadura.html"
+    },
+    {
+        "id": "tax-irpf-escala-autonomica-galicia",
+        "area": "tax",
+        "title": "Manual práctico de Renta 2025: escala autonómica del IRPF de Galicia",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c15-calculo-impuesto-determinacion-cuotas-integras/gravamen-base-liquidable-general/gravamen-autonomico/comunidad-autonoma-galicia.html"
+    },
+    {
+        "id": "tax-irpf-escala-autonomica-madrid",
+        "area": "tax",
+        "title": "Manual práctico de Renta 2025: escala autonómica del IRPF de Comunidad de Madrid",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c15-calculo-impuesto-determinacion-cuotas-integras/gravamen-base-liquidable-general/gravamen-autonomico/comunidad-madrid.html"
+    },
+    {
+        "id": "tax-irpf-escala-autonomica-region-murcia",
+        "area": "tax",
+        "title": "Manual práctico de Renta 2025: escala autonómica del IRPF de Región de Murcia",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c15-calculo-impuesto-determinacion-cuotas-integras/gravamen-base-liquidable-general/gravamen-autonomico/comunidad-autonoma-region-murcia.html"
+    },
+    {
+        "id": "tax-irpf-escala-autonomica-rioja",
+        "area": "tax",
+        "title": "Manual práctico de Renta 2025: escala autonómica del IRPF de La Rioja",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c15-calculo-impuesto-determinacion-cuotas-integras/gravamen-base-liquidable-general/gravamen-autonomico/comunidad-autonoma-rioja.html"
+    },
+    {
+        "id": "tax-irpf-escala-autonomica-valenciana",
+        "area": "tax",
+        "title": "Manual práctico de Renta 2025: escala autonómica del IRPF de Comunitat Valenciana",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c15-calculo-impuesto-determinacion-cuotas-integras/gravamen-base-liquidable-general/gravamen-autonomico/comunitat-valenciana.html"
+    },
+    {
+        "id": "tax-iva-lugar-prestacion-servicios",
+        "area": "tax",
+        "title": "Manual práctico de IVA 2025: lugar de realización de las prestaciones de servicios, regla general (clientes empresarios o particulares fuera de España o de la UE)",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/manual-iva-2025/capitulo-03-entregas-realizadas-empresarios-profesionales/entregas-bienes-servic-realizadas-empresarios-profesionales/operaciones-realizadas-territorio/prestaciones-servicios/regla-general.html"
     }
 ]

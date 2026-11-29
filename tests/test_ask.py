@@ -97,7 +97,7 @@ def test_parse_queries_one_per_line_and_strips_list_markers():
 
 
 def test_parse_queries_caps_the_number_of_queries():
-    text = "\n".join(f"consulta {i}" for i in range(10))
+    text = "\n".join(f"consulta {i}" for i in range(MAX_SPANISH_QUERIES + 3))
     assert len(parse_queries(text)) == MAX_SPANISH_QUERIES
 
 
@@ -221,6 +221,101 @@ def test_rewrite_prompt_keeps_switch_and_topic_rules():
     assert "requirements of permit B on its own" in prompt
     assert "one query per topic" in prompt
     assert "tramos de rendimientos netos" in prompt
+    assert "taxes: <key>" in prompt
+
+
+def test_expand_tax_profiles_replaces_keys_and_dedupes():
+    from ask import BRACKETS, TAX_PROFILES, expand_tax_profiles
+    queries = expand_tax_profiles(["taxes: digital_nomad", "taxes: autonomo", "requisitos"])
+    assert queries[:len(TAX_PROFILES["digital_nomad"])] == TAX_PROFILES["digital_nomad"]
+    assert queries.count(BRACKETS) == 1  # both permits need the brackets, searched once
+    assert "tax: IVA autónomos modelo 303" in queries
+    assert queries[-1] == "requisitos"  # ordinary queries are kept
+
+
+def test_digital_nomad_profiles_separate_employee_and_freelancer():
+    from ask import GENERAL_REGIME, MODELO_130, NOMAD_FREELANCER, RETA, TAX_PROFILES
+    employee, freelancer = TAX_PROFILES["digital_nomad_employee"], TAX_PROFILES["digital_nomad_self_employed"]
+    assert GENERAL_REGIME in employee and RETA not in employee
+    assert {RETA, MODELO_130, NOMAD_FREELANCER} <= set(freelancer) and GENERAL_REGIME not in freelancer
+    assert NOMAD_FREELANCER not in TAX_PROFILES["autonomo"]  # the regular permit is a different case
+
+
+def test_retrieve_keeps_the_best_chunk_of_every_spanish_query():
+    many_tax = {f"t{q}": [(make_area_doc(f"t{q}-{i}", f"tax{q}-{i}", "tax"), 0.1) for i in range(TOP_K)] for q in range(5)}
+    lonely = make_area_doc("hoja14", "visa-hoja-14", "visa")
+
+    class Store:
+        def similarity_search_with_score(self, query, k, filter=None):
+            return {"english": [], "requisitos": [(lonely, 0.4)]}.get(query, many_tax.get(query, []))[:k]
+
+    results = retrieve("english", [f"tax: t{q}" for q in range(5)] + ["requisitos"], Store())
+    assert lonely in [doc for doc, _ in results]
+
+
+def test_retrieve_never_returns_more_than_max_chunks():
+    from ask import MAX_CHUNKS
+    docs = [(make_area_doc(f"t{i}", f"page{i}", "tax"), 0.1) for i in range(400)]
+
+    class Store:
+        def similarity_search_with_score(self, query, k, filter=None):
+            start = int(query.split()[-1]) * k if query != "english" else 390
+            return docs[start:start + k]
+
+    results = retrieve("english", [f"tax: q {i}" for i in range(30)], Store())
+    assert len(results) == MAX_CHUNKS
+
+
+def test_expand_tax_profiles_handles_unknown_keys_and_caps():
+    from ask import MAX_SEARCHES, TAX_PROFILES, expand_tax_profiles
+    assert expand_tax_profiles(["taxes: martian"]) == ["tax: tributación IRPF"]
+    assert len(expand_tax_profiles([f"taxes: {k}" for k in TAX_PROFILES])) == MAX_SEARCHES
+
+
+def test_condense_prompt_keeps_the_permit():
+    from ask import CONDENSE_PROMPT
+    assert "Keep the permit(s)" in CONDENSE_PROMPT
+
+
+class AreaStore:
+    """Like FakeStore, but applies Chroma's metadata filter and records it."""
+
+    def __init__(self, results):
+        self.results = results
+        self.calls = []
+
+    def similarity_search_with_score(self, query, k, filter=None):
+        self.calls.append((query, filter))
+        hits = [(d, s) for d, s in self.results if not filter or d.metadata["area"] == filter["area"]]
+        return hits[:k]
+
+
+def make_area_doc(chunk_id, source_id, area):
+    doc = make_doc(chunk_id, source_id)
+    doc.metadata["area"] = area
+    return doc
+
+
+def test_tax_query_only_searches_tax_pages():
+    visa, tax = make_area_doc("v", "visa-page", "visa"), make_area_doc("t", "tax-page", "tax")
+    store = AreaStore([(visa, 0.1), (tax, 0.5)])
+    keywords = FakeKeywordIndex({"modelo 130": [visa, tax]})
+    results = retrieve("english", ["tax: modelo 130"], store, keywords)
+    assert store.calls == [("english", None), ("modelo 130", {"area": "tax"})]  # prefix removed
+    assert results[0][0] is tax  # the tax page wins although the visa page is closer
+
+
+def test_tax_queries_make_room_for_more_chunks():
+    from ask import EXTRA_PER_TAX_QUERY
+    docs = [(make_area_doc(f"t{i}", f"page{i}", "tax"), 0.1 + i / 100) for i in range(40)]
+
+    class Store:
+        def similarity_search_with_score(self, query, k, filter=None):
+            start = {"english": 0, "a": 10, "b": 20}[query]
+            return docs[start:start + k]
+
+    results = retrieve("english", ["tax: a", "tax: b"], Store())
+    assert len(results) == TOP_K + 2 * EXTRA_PER_TAX_QUERY
 
 
 def test_system_prompt_asks_for_figures():

@@ -8,9 +8,9 @@ Each column has matching test questions in `scripts/eval_retrieval.py` (the `REQ
 
 | Visa / permit | Requirements | Switching to or from it | Family | Taxes and Social Security | Duration and renewal |
 |---|---|---|---|---|---|
-| Digital nomad (teletrabajador internacional) | ✓ UGE teletrabajadores, documentación titular, FAQ | ✓ UGE FAQ (switch at any time if you meet the new permit's rules), Hoja 55 | ✓ UGE documentación familiares | ✓ Beckham (manual + cuadro resumen), modelo 149, Seguridad Social RETA (who must join, 2026 rates) | ✓ UGE FAQ, Ley 14/2013 (BOE) |
-| Employee (cuenta ajena) | ✓ Hoja 12 | ✓ Hoja 55, 55 bis | ✓ Hoja 8 (reagrupación) | ✓ Renta 2025, Beckham, tax residence, Seguridad Social régimen general (2026 rates) | ✓ Hoja 12, 13 |
-| Self-employed (autónomo, cuenta propia) | ✓ Hoja 14 | ✓ Hoja 55, 55 bis | ✓ Hoja 8 | ✓ AEAT actividades económicas (IRPF, modelo 130, IVA, retenciones), Seguridad Social RETA (2026 rates) | ✓ Hoja 14, 15 |
+| Digital nomad (teletrabajador internacional) | ✓ UGE teletrabajadores, documentación titular, FAQ | ✓ UGE FAQ (switch at any time if you meet the new permit's rules), Hoja 55 | ✓ UGE documentación familiares | ✓ Beckham (manual + cuadro resumen + 24% / 47% scale), modelo 149, IRPF brackets, Seguridad Social RETA (who must join, 2026 rates) | ✓ UGE FAQ, Ley 14/2013 (BOE) |
+| Employee (cuenta ajena) | ✓ Hoja 12 | ✓ Hoja 55, 55 bis | ✓ Hoja 8 (reagrupación) | ✓ Renta 2025, IRPF brackets (state + every region), Beckham, tax residence, Seguridad Social régimen general (2026 rates) | ✓ Hoja 12, 13 |
+| Self-employed (autónomo, cuenta propia) | ✓ Hoja 14 | ✓ Hoja 55, 55 bis | ✓ Hoja 8 | ✓ AEAT actividades económicas (IRPF, modelo 130, IVA, retenciones), IRPF brackets, Seguridad Social RETA (2026 rates, tarifa plana €80/month for 2023–2025), VAT for clients abroad | ✓ Hoja 14, 15 |
 | Highly qualified / EU Blue Card | ✓ Hoja 66, UGE, salary threshold | ✓ Hoja 55 | ~ Hoja 66 (to check), Ley 14/2013 | ✓ Beckham | ✓ Hoja 66, Ley 14/2013 |
 | Entrepreneur (innovative business) | ✓ UGE emprendedores, Ley 14/2013 | ✓ UGE FAQ / Ley 14/2013 | ✓ Ley 14/2013 | ✓ Beckham (entrepreneurs since 2023) | ✓ Ley 14/2013 |
 | Student stay | ✓ Hoja 1, 4 bis (work up to 30 h) | ✓ Hoja 58 (to employee, autónomo, job search) | ✗ family of students | ✓ tax residence · ✗ treaty exemption for students | ✓ Hoja 1 |
@@ -26,9 +26,16 @@ Each column has matching test questions in `scripts/eval_retrieval.py` (the `REQ
 - **Family of students and job seekers:** no dedicated sheet checked yet.
 - **Student tax treaty exemption:** only in tax treaties, not on an AEAT summary page.
 - **UGE "desempleo" criteria PDF:** the official link points to the investor-visa repeal PDF instead.
+- **Tarifa plana amount for 2026:** the law leaves it to the yearly budget law, and the Seguridad Social page still shows the 2023–2025 figure (€80/month).
 
 ## Hand-saved sources
 
 seg-social.es blocks scripts, so its pages were read in a browser and saved in `data/manual/`
 (RETA rates and who must join, régimen general rates, SMI and IPREM 2026). Update them by hand
-when the rates change.
+when the rates change. The reduced RETA fee for new autónomos ("tarifa plana") comes from the Seguridad Social page
+(€80/month for 2023–2025; no official 2026 figure yet) and article 38 ter of Ley 20/2007, cut out
+of the long BOE text.
+
+The digital nomad visa is held either as an employee (Régimen General, Beckham via the telework
+route) or as a self-employed professional (RETA, modelo 130, at most 20% Spanish clients);
+search handles the two separately (`TAX_PROFILES` in `scripts/ask.py`).

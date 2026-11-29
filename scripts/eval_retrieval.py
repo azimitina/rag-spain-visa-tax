@@ -85,6 +85,10 @@ FAMILY = [
 ]
 
 TAXES = [
+    ("What are the income tax brackets in Spain?",
+     {"tax-irpf-escala-general-estatal"}),
+    ("What tax rate applies under the Beckham regime?",
+     {"tax-beckham-escalas", "tax-regimen-impatriados-beckham"}),
     ("Who can apply for the Beckham law tax regime?",
      {"tax-regimen-impatriados-beckham", "tax-beckham-cuadro-resumen-2025"}),
     ("How do I opt into the Beckham regime with form 149?",
@@ -102,13 +106,41 @@ TAXES = [
     ("Which expenses can a freelancer deduct from their income?",
      {"tax-autonomos-irpf-rendimiento-neto"}),
     ("Do I charge VAT to clients in other EU countries as a freelancer?",
-     {"tax-autonomos-iva-intracomunitarias"}),
+     {"tax-autonomos-iva-intracomunitarias", "tax-iva-lugar-prestacion-servicios"}),
+    ("Do I charge Spanish VAT to a client company in the United States as a freelancer?",
+     {"tax-iva-lugar-prestacion-servicios"}),
+    ("How much is the tarifa plana for new autónomos?",
+     {"tax-seg-social-tarifa-plana-autonomos", "tax-seg-social-reta-cuota-reducida"}),
     ("How much Social Security does an autónomo pay per month in 2026?",
      {"tax-seg-social-reta-cotizacion-2026"}),
     ("Do foreign self-employed workers have to register in RETA?",
      {"tax-seg-social-reta-quien-incluido"}),
     ("What percentage of salary goes to Social Security for employees?",
      {"tax-seg-social-regimen-general-cotizacion-2026"}),
+]
+
+# Tax questions about one visa, or comparing two. The tax pages don't name visas, so these
+# check that the visa is turned into the right tax situation. Each listed page must be found.
+VISA_TAXES = [
+    ("What taxes and Social Security apply to someone on the digital nomad visa?",
+     {"tax-regimen-impatriados-beckham", "tax-residencia-fiscal-persona-fisica", "tax-seg-social-reta-cotizacion-2026"}),
+    ("What taxes do I pay on the autónomo permit?",
+     {"tax-autonomos-pagos-fraccionados-130", "tax-autonomos-iva-modelos", "tax-irpf-escala-general-estatal"}),
+    ("What taxes do I pay as a highly qualified professional?",
+     {"tax-regimen-impatriados-beckham", "tax-seg-social-regimen-general-cotizacion-2026"}),
+    ("What taxes do I pay on the non-lucrative visa?",
+     {"tax-residencia-fiscal-persona-fisica", "tax-irnr-tipos-gravamen"}),
+    ("What income tax rate would I pay in Madrid on the highly qualified permit?",
+     {"tax-beckham-escalas", "tax-irpf-escala-general-estatal", "tax-irpf-escala-autonomica-madrid"}),
+    ("I'm a freelance digital nomad with clients abroad. What taxes and Social Security do I pay?",
+     {"visa-uge-teletrabajadores-faqs", "tax-autonomos-pagos-fraccionados-130", "tax-seg-social-reta-cotizacion-2026"}),
+    ("Differences between a digital nomad employee, a self-employed digital nomad and a regular autónomo, taxes included",
+     {"visa-uge-teletrabajadores-faqs", "visa-hoja-14-residencia-trabajo-cuenta-propia", "tax-regimen-impatriados-beckham",
+      "tax-seg-social-regimen-general-cotizacion-2026", "tax-seg-social-reta-cotizacion-2026", "tax-autonomos-pagos-fraccionados-130"}),
+    ("Compare taxes for the digital nomad visa and the autónomo permit",
+     {"tax-regimen-impatriados-beckham", "tax-autonomos-pagos-fraccionados-130", "tax-seg-social-reta-cotizacion-2026"}),
+    ("Compare taxes for the digital nomad visa and the highly qualified permit",
+     {"tax-regimen-impatriados-beckham", "tax-seg-social-regimen-general-cotizacion-2026", "tax-residencia-fiscal-persona-fisica"}),
 ]
 
 DURATION = [
@@ -176,6 +208,17 @@ def main() -> None:
         part = ranks["hybrid"][start:start + len(group)]
         start += len(group)
         print(score_line(name, part))
+    print_visa_taxes(store, llm, keyword_index)
+
+
+def print_visa_taxes(store, llm, keyword_index) -> None:
+    """Unlike the questions above, EVERY expected page must come back, not just one."""
+    print("\nTaxes per visa (pages found / pages needed)")
+    for question, expected in VISA_TAXES:
+        results = retrieve(question, to_spanish_queries(question, llm), store, keyword_index)
+        found = expected & {doc.metadata["source_id"] for doc, _ in results}
+        missing = ", ".join(sorted(expected - found))
+        print(f"  {len(found)}/{len(expected)}  {question}" + (f"  MISSING: {missing}" if missing else ""))
 
 
 def score_line(label: str, r: list[int | None]) -> str:

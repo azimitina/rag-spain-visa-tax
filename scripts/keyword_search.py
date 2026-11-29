@@ -61,8 +61,8 @@ class KeywordIndex:
                 total += self.idf[word] * norm
         return total
 
-    def search(self, query: str, k: int) -> list[Document]:
-        """The k best chunks for the query, best first (only chunks with a match)."""
+    def search(self, query: str, k: int | None) -> list[Document]:
+        """The k best chunks for the query, best first (only chunks with a match; k=None means all)."""
         query_words = tokenize(query)
         scored = [(self.score(query_words, i), i) for i in range(len(self.documents))]
         scored = [(s, i) for s, i in scored if s > 0]
