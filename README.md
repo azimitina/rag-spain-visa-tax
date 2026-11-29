@@ -14,6 +14,8 @@ It is built around the questions you actually face when you move to Spain on a v
 
 It is a chat, so follow-up questions work: ask about a switch, then just type "what about taxes?".
 
+**It runs on your own computer.** There is no hosted version: you run the search index, the API and the web app locally, and you use your own OpenAI API key, so the questions you ask are billed to your own OpenAI account (about $0.005 to $0.02 each).
+
 > Not legal or tax advice. Always check the official page linked in each answer.
 
 ## How the pages are chunked
@@ -69,14 +71,26 @@ Ranges are shown because the Spanish queries are written by the model and vary s
 
 ## Run it
 
-Needs Python 3.10+ (developed with 3.12) and an OpenAI API key.
+Needs Python 3.10+ (developed with 3.12), Node.js 20+ for the web app, and your own OpenAI API key.
 
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate              # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-echo "OPENAI_API_KEY=sk-..." > .env     # your key; .env is never committed
 ```
+
+### Add your OpenAI API key
+
+1. Create a key at <https://platform.openai.com/api-keys> (you need an OpenAI account with a payment method or credits).
+2. In the project folder, copy the example file:
+
+   ```bash
+   cp .env.example .env                 # Windows: copy .env.example .env
+   ```
+
+3. Open `.env` and paste your key after `OPENAI_API_KEY=`, so the line reads `OPENAI_API_KEY=sk-...` (no quotes or spaces).
+
+`.env` is listed in `.gitignore`, so your key stays on your computer and is never committed. Only the Python scripts and the local API read it; the web app never sees it. To keep costs predictable, you can set a monthly budget in the OpenAI dashboard under Settings > Limits.
 
 Build the search index (once, and again after changing the sources):
 
@@ -125,8 +139,6 @@ npm run dev      # http://localhost:5173
 ```
 
 It reads the API address from `VITE_API_URL` (default `http://127.0.0.1:8000`). Copy `frontend/.env.example` to `frontend/.env.local` to change it. Answers show English and Spanish side by side (or one language, from the switch at the top), and each citation jumps to the official page it came from.
-
-When the app is deployed, set `VITE_API_URL` to the deployed API, and add the app's address to the API's `CORS_ORIGINS`.
 
 ## Run the tests
 

@@ -46,7 +46,9 @@ export async function askQuestion(
     })
   } catch (error) {
     if (signal?.aborted) throw error
-    throw new AskError("Couldn't reach the server. Check your connection and try again.")
+    throw new AskError(
+      `Couldn't reach the API at ${API_URL}. Start it from the project folder with "uvicorn api:app --app-dir scripts", then try again.`,
+    )
   }
 
   if (response.ok) return response.json()
