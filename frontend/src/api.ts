@@ -1,0 +1,68 @@
+// Typed client for the FastAPI backend (scripts/api.py).
+
+export const API_URL = (import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000').replace(/\/+$/, '')
+
+/** Same limit the backend enforces, so the user sees it before sending. */
+export const MAX_QUESTION_LENGTH = 1000
+
+/** The backend only uses the last 3 turns, so don't send more. */
+const HISTORY_TURNS = 3
+
+export interface Source {
+  numbers: number[] // the [1], [2] citation numbers that point to this page
+  title: string
+  url: string
+  similarity: number | null
+}
+
+export interface AskResponse {
+  question: string
+  standalone_question: string
+  answer: string
+  answer_en: string
+  answer_es: string
+  sources: Source[]
+}
+
+export interface HistoryTurn {
+  question: string
+  answer: string
+}
+
+export class AskError extends Error {}
+
+export async function askQuestion(
+  question: string,
+  history: HistoryTurn[],
+  signal?: AbortSignal,
+): Promise<AskResponse> {
+  let response: Response
+  try {
+    response = await fetch(`${API_URL}/ask`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question, history: history.slice(-HISTORY_TURNS) }),
+      signal,
+    })
+  } catch (error) {
+    if (signal?.aborted) throw error
+    throw new AskError("Couldn't reach the server. Check your connection and try again.")
+  }
+
+  if (response.ok) return response.json()
+
+  if (response.status === 422) {
+    throw new AskError(`Questions can be up to ${MAX_QUESTION_LENGTH} characters and can't be empty.`)
+  }
+  if (response.status === 429) {
+    throw new AskError('Too many questions in a short time. Wait a minute and try again.')
+  }
+  let detail = ''
+  try {
+    const body = await response.json()
+    if (typeof body?.detail === 'string') detail = body.detail
+  } catch {
+    // not JSON; fall through to the generic message
+  }
+  throw new AskError(detail || `The server couldn't answer (error ${response.status}). Try again in a moment.`)
+}

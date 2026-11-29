@@ -114,6 +114,20 @@ curl -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json" -d '{
 
 The API keeps no state: for follow-ups, send earlier turns back as `history`, using `standalone_question` and `answer` from each response. Local dev servers on ports 5173 and 3000 are allowed by CORS; set a `CORS_ORIGINS` shell variable (comma-separated) to change that.
 
+## Run the web app
+
+The React app in `frontend/` talks to the API above, so start the API first.
+
+```bash
+cd frontend
+npm install
+npm run dev      # http://localhost:5173
+```
+
+It reads the API address from `VITE_API_URL` (default `http://127.0.0.1:8000`). Copy `frontend/.env.example` to `frontend/.env.local` to change it. Answers show English and Spanish side by side (or one language, from the switch at the top), and each citation jumps to the official page it came from.
+
+When the app is deployed, set `VITE_API_URL` to the deployed API, and add the app's address to the API's `CORS_ORIGINS`.
+
 ## Run the tests
 
 | Command | What it checks | Needs API key? |
@@ -137,6 +151,7 @@ pytest -v       # one line per test
 |---|---|
 | `scripts/ask.py` | The assistant: follow-ups, Spanish queries, search, answer with citations |
 | `scripts/api.py` | Web API (FastAPI) around the assistant |
+| `frontend/` | Web app (React + Vite) that asks the API and shows both languages with sources |
 | `scripts/keyword_search.py` | Exact-word (BM25) search, merged with meaning search |
 | `scripts/vector_store.py` | Shared embeddings and Chroma settings |
 | `scripts/download_sources.py` | Downloads and cleans pages and PDFs |
