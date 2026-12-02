@@ -38,8 +38,9 @@ The result is about 1,080 chunks (average about 810 characters). Each chunk gets
 1. **Understand the follow-up.** In chat mode, a short follow-up ("what about taxes?") is rewritten into a full question using the last few turns.
 2. **Translate into official Spanish.** The English question becomes a few Spanish search queries using the terms the government pages use (for example *digital nomad* → *teletrabajador de carácter internacional*, *switch* → *modificación*). A switch gets one query for the switch and one for the new visa's requirements. A tax question is turned into the tax situations that fit the visa (digital nomad → Beckham regime, tax residence, RETA), and those searches only look at the tax pages, because the tax pages are organised by situation and don't name visas.
 3. **Search two ways.** Every query searches by meaning (OpenAI embeddings in a local Chroma database) and by exact words (keyword search, good for terms like "modelo 130" or "RETA").
-4. **Merge and balance.** The two result lists are merged (Reciprocal Rank Fusion), with at most 3 pieces from the same page so one long page can't crowd out the rest.
-5. **Answer.** The chat model answers only from those pieces, in English and Spanish, citing each one as [1], [2]… and listing the official pages at the end. If the sources cover only part of the question, it says what is missing.
+4. **Merge and balance.** The two result lists are merged into one ranking (Reciprocal Rank Fusion, with keyword lists counting half as much as meaning lists), with at most 3 pieces from the same page so one long page can't crowd out the rest.
+5. **Know when to say "I don't know".** The app answers "I don't know" instead of guessing when the question isn't about Spanish visas, permits, taxes or Social Security, or when even the closest official page is a weak match (similarity below 0.55). Both checks run before the answer is written, so they cost nothing extra. The web app marks these answers with a "No answer · Sin respuesta" stamp.
+6. **Answer.** The chat model answers only from those pieces, in English and Spanish, citing each one as [1], [2]… and listing the official pages at the end. If the sources cover only part of the question, it says what is missing; if they don't cover it at all, it starts with "I don't know."
 
 ## Official sources
 
@@ -59,15 +60,19 @@ The result is about 1,080 chunks (average about 810 characters). Each chunk gets
 
 Search is measured on 44 questions with a known right answer (`scripts/eval_retrieval.py`):
 
-| | English search only | Spanish queries + meaning and keyword search (current) |
-|---|---|---|
-| Right page ranked first | 69% | **69–76%** |
-| Right page in the top 10 | 93% | **98–100%** |
-| MRR (1.0 = always first) | 0.77 | **0.80–0.84** |
+| | English, meaning only | Keyword only | Meaning only | Hybrid (current) |
+|---|---|---|---|---|
+| Right page ranked first | 68% | 70% | 82% | 77% |
+| Right page in the top 10 | 93% | 100% | 100% | **100%** |
+| MRR (1.0 = always first) | 0.76 | 0.81 | 0.88 | 0.86 |
+
+All modes except the first also search with the Spanish queries. Meaning-only and hybrid score about the same on these questions (meaning-only edges ahead at #1 in this run). Hybrid is kept as a safety net for exact terms such as form numbers ("modelo 149" vs "modelo 151") and "RETA", which meaning search can blur.
 
 A second check asks nine tax questions about one visa or comparing several (including digital nomad employee vs self-employed digital nomad vs regular autónomo), and needs every relevant tax page (for example the Beckham regime, tax residence and RETA for a digital nomad, or the Beckham, state and Madrid scales for a highly qualified worker in Madrid) in the results: all nine pass.
 
-Ranges are shown because the Spanish queries are written by the model and vary slightly between runs. By topic, requirements and switching score best; family questions are the weakest.
+A third check asks 12 questions the app should not answer (a paella recipe, a US green card, Portuguese tax, registering a car in Spain…): all 12 get "I don't know", and none of the 44 real questions does.
+
+The Spanish queries are written by the model and vary slightly between runs, so scores move by a few points. By topic, requirements and switching score best; family questions are the weakest.
 
 ## Run it
 
@@ -145,7 +150,7 @@ It reads the API address from `VITE_API_URL` (default `http://127.0.0.1:8000`). 
 | Command | What it checks | Needs API key? |
 |---|---|---|
 | `pytest` | Unit tests for every script: search merging, keyword search, chunking, the sources list, the coverage grid and the API. Uses a fake model and database. | No |
-| `python scripts/eval_retrieval.py` | Search quality on the 44 known questions (table above), per topic | Yes (a few cents) |
+| `python scripts/eval_retrieval.py` | Search quality on the 44 known questions (table above), per topic, and the "I don't know" check | Yes (a few cents) |
 
 ```bash
 pytest          # 90 tests, about 2 seconds

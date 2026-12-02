@@ -65,6 +65,8 @@ def test_ask_returns_both_languages_and_grouped_sources(make_client):
             {"numbers": [1, 3], "title": "Title p1", "url": "https://example.gob.es/p1", "similarity": 0.75},
             {"numbers": [2], "title": "Title p2", "url": "https://example.gob.es/p2", "similarity": 0.5},
         ],
+        "status": "answered",
+        "confidence": 0.75,
     }
 
 
@@ -149,3 +151,29 @@ def test_split_languages_falls_back_to_english():
 
 def test_group_sources_keeps_keyword_only_pages_without_similarity():
     assert group_sources([(make_doc("a#0", "p1"), None)])[0]["similarity"] is None
+
+
+def test_ask_says_dont_know_for_an_off_topic_question(make_client):
+    client, llm = make_client(["OUT_OF_SCOPE"])
+    body = client.post("/ask", json={"question": "Best paella recipe?"}).json()
+    assert len(llm.calls) == 1  # only the rewrite call: no search, no answer call
+    assert body["status"] == "out_of_scope"
+    assert body["answer_en"].startswith("I don't know.")
+    assert body["answer_es"].startswith("No lo sé.")
+    assert body["sources"] == [] and body["confidence"] is None
+
+
+def test_ask_says_dont_know_when_matches_are_weak(make_client):
+    client, llm = make_client(["consulta"], results=[(make_doc("a#0", "p1"), 0.7)])  # similarity 0.3
+    body = client.post("/ask", json={"question": "How do I register a car?"}).json()
+    assert len(llm.calls) == 1  # the expensive answer call is skipped
+    assert body["status"] == "weak_match"
+    assert body["confidence"] == 0.3
+    assert body["answer_en"].startswith("I don't know.")
+    assert len(body["sources"]) == 1  # the closest pages are still listed
+
+
+def test_ask_flags_the_models_own_dont_know(make_client):
+    reply = "## English\nI don't know. The sources don't cover this.\n\n## Español\nNo lo sé."
+    client, _ = make_client(["consulta", reply])
+    assert client.post("/ask", json={"question": "Something odd"}).json()["status"] == "model"

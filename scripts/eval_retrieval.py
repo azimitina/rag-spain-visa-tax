@@ -13,17 +13,30 @@ Metrics, per search mode:
   MRR    "mean reciprocal rank": 1 if the expected page is #1, 0.5 if #2, 0.33 if #3...
          averaged over all questions. Higher is better, 1.0 is perfect.
 
-Search modes compared:
-  english          embed the English question as-is
-  english+spanish  also search with Spanish rewrites and merge (vector only)
-  hybrid           what ask.py does: english+spanish plus keyword (BM25) search
+Search modes compared (the question is always searched in English AND as Spanish rewrites,
+except in the first mode):
+  english only     vector search with the English question as-is (the simplest RAG)
+  keyword          keyword (BM25) search only: exact words, no meaning
+  vector           vector search only: meaning, fuzzy about exact words
+  hybrid           what ask.py does: keyword + vector merged into one ranking (RRF)
+
+"I don't know" check: we also ask questions the app should NOT answer (recipes, flights,
+other countries' visas, Spanish life admin the sources don't cover) and check that
+ask.py's two early stops catch them, while every real question above still gets answered.
+  refused off-topic   share of off-topic questions that get "I don't know" (higher is better)
+  refused real        share of real questions that wrongly get "I don't know" (lower is better)
+Frontend analogy: like testing both the happy path and the empty state of a component.
 
 Run it from the project folder (needs OPENAI_API_KEY in .env and the Chroma DB):
     python scripts/eval_retrieval.py
-Cost: one short chat call per question for the Spanish rewrite, well under $0.01 total.
+Cost: one short chat call per question for the Spanish rewrite, about $0.01 in total.
+No answers are generated.
 """
 
-from ask import TOP_K, get_chat_model, get_keyword_index, retrieve, to_spanish_queries
+from ask import (
+    ANSWERED, MIN_SIMILARITY, TOP_K, best_similarity, check_coverage, get_chat_model, get_keyword_index,
+    retrieve, to_spanish_queries,
+)
 from vector_store import get_vector_store
 
 # (question, set of source_ids that contain the answer), grouped by the four parts the
@@ -165,6 +178,23 @@ GROUPS = {
 }
 GOLDEN_QUESTIONS = [q for group in GROUPS.values() for q in group]
 
+# Questions the app should answer with "I don't know": off-topic, another country, or about
+# life in Spain but not covered by the official visa/tax pages we downloaded.
+OUT_OF_SCOPE_QUESTIONS = [
+    "What's the best paella recipe?",
+    "What's the weather in Madrid in July?",
+    "How much does a flight from London to Madrid cost?",
+    "Who won the Champions League last year?",
+    "How do I adopt a dog in Barcelona?",
+    "How do I apply for a US green card?",
+    "What are the requirements for a UK skilled worker visa?",
+    "How do I get a Schengen tourist visa for France?",
+    "What is the capital gains tax rate in Portugal?",
+    "How do I exchange my driving licence in Spain?",
+    "How do I register a car in Spain?",
+    "How do I open a bank account in Spain?",
+]
+
 
 def rank_of_expected(results, expected: set[str]) -> int | None:
     """1-based rank of the first chunk from an expected page, or None if missing."""
@@ -174,30 +204,37 @@ def rank_of_expected(results, expected: set[str]) -> int | None:
     return None
 
 
+MODES = ["english only", "keyword", "vector", "hybrid"]
+
+
 def main() -> None:
     store = get_vector_store()
     llm = get_chat_model()
     keyword_index = get_keyword_index()
-    modes = ["english", "english+spanish", "hybrid"]
-    ranks: dict[str, list[int | None]] = {mode: [] for mode in modes}
+    ranks: dict[str, list[int | None]] = {mode: [] for mode in MODES}
+    refused_real: list[str] = []  # real questions that would wrongly get "I don't know"
 
     for question, expected in GOLDEN_QUESTIONS:
         spanish_queries = to_spanish_queries(question, llm)
         results_by_mode = {
-            "english": store.similarity_search_with_score(question, k=TOP_K),
-            "english+spanish": retrieve(question, spanish_queries, store),
+            "english only": store.similarity_search_with_score(question, k=TOP_K),
+            "keyword": retrieve(question, spanish_queries, None, keyword_index),
+            "vector": retrieve(question, spanish_queries, store),
             "hybrid": retrieve(question, spanish_queries, store, keyword_index),
         }
         print(f"\nQ: {question}")
-        print(f"   Spanish queries: {' | '.join(spanish_queries)}")
+        print(f"   Spanish queries: {' | '.join(spanish_queries) or '(flagged off-topic)'}")
         print(f"   expected: {', '.join(sorted(expected))}")
-        for mode in modes:
+        for mode in MODES:
             results = results_by_mode[mode]
             rank = rank_of_expected(results, expected)
             ranks[mode].append(rank)
-            top = results[0][0].metadata["source_id"]
+            top = results[0][0].metadata["source_id"] if results else "-"
             status = f"rank {rank}" if rank else "MISSING"
             print(f"   {mode:<16} {status:<8} top hit: {top}")
+        hybrid = results_by_mode["hybrid"]
+        if check_coverage(spanish_queries, hybrid) != ANSWERED:
+            refused_real.append(f"{question}  (best match {best_similarity(hybrid) or 0:.2f})")
 
     print("\n" + "=" * 60)
     print_scores("ALL", ranks)
@@ -209,6 +246,30 @@ def main() -> None:
         start += len(group)
         print(score_line(name, part))
     print_visa_taxes(store, llm, keyword_index)
+    print_dont_know(store, llm, keyword_index, refused_real)
+
+
+def coverage_reason(question: str, store, llm, keyword_index) -> tuple[str, float | None]:
+    """What ask.py would decide before writing an answer: answered, out_of_scope or weak_match."""
+    spanish_queries = to_spanish_queries(question, llm)
+    results = retrieve(question, spanish_queries, store, keyword_index) if spanish_queries else []
+    return check_coverage(spanish_queries, results), best_similarity(results)
+
+
+def print_dont_know(store, llm, keyword_index, refused_real: list[str]) -> None:
+    print(f"\n\"I don't know\" check (answers need a best match of {MIN_SIMILARITY})")
+    refused = 0
+    for question in OUT_OF_SCOPE_QUESTIONS:
+        reason, best = coverage_reason(question, store, llm, keyword_index)
+        caught = reason != ANSWERED
+        refused += caught
+        score = f"{best:.2f}" if best is not None else "  - "
+        print(f"  {'ok  ' if caught else 'MISS'} {reason:<13} best {score}  {question}")
+    total_real = len(GOLDEN_QUESTIONS)
+    print(f"\n  refused off-topic  {refused}/{len(OUT_OF_SCOPE_QUESTIONS)}  (higher is better)")
+    print(f"  refused real       {len(refused_real)}/{total_real}  (lower is better)")
+    for line in refused_real:
+        print(f"    WRONGLY REFUSED: {line}")
 
 
 def print_visa_taxes(store, llm, keyword_index) -> None:
@@ -230,7 +291,7 @@ def score_line(label: str, r: list[int | None]) -> str:
 
 
 def print_scores(title: str, ranks: dict[str, list[int | None]]) -> None:
-    print(f"{'mode':<16} {'hit@1':>7} {'hit@' + str(TOP_K):>7} {'MRR':>7}   ({len(GOLDEN_QUESTIONS)} questions)")
+    print(f"{'search mode':<16} {'hit@1':>7} {'hit@' + str(TOP_K):>7} {'MRR':>7}   ({len(GOLDEN_QUESTIONS)} questions)")
     for mode, r in ranks.items():
         print(score_line(mode, r))
 

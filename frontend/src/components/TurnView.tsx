@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { AskResponse, Source } from '../api'
+import type { AnswerStatus, AskResponse, Source } from '../api'
 import { citedIn, sourceId } from '../citations'
 import { AnswerText } from './AnswerText'
 
@@ -64,7 +64,8 @@ function normalise(text: string) {
 }
 
 function Answer({ turnId, response, view }: { turnId: string; response: AskResponse; view: View }) {
-  const { answer_en, answer_es, sources, standalone_question, question } = response
+  const { answer_en, answer_es, sources, standalone_question, question, status, confidence } = response
+  const answered = status === 'answered' || status === undefined // undefined: an older backend
   const showEn = view !== 'es' || !answer_es
   const showEs = view !== 'en' && Boolean(answer_es)
   const rewritten = normalise(standalone_question) !== normalise(question)
@@ -82,6 +83,7 @@ function Answer({ turnId, response, view }: { turnId: string; response: AskRespo
           Read as: <q>{standalone_question}</q>
         </p>
       )}
+      {!answered && <NotCovered status={status} confidence={confidence} />}
       <div className={`sheet ${showEn && showEs ? 'sheet--both' : ''}`}>
         {showEn && (
           <section className="sheet__col" lang="en" aria-label="Answer in English">
@@ -99,7 +101,11 @@ function Answer({ turnId, response, view }: { turnId: string; response: AskRespo
       {sources.length > 0 && (
         <section className="sources" aria-labelledby={`${turnId}-sources`}>
           <h3 className="sources__title" id={`${turnId}-sources`}>
-            Official pages behind this answer
+            {status === 'weak_match'
+              ? 'Closest official pages found (not close enough to answer from)'
+              : answered
+                ? 'Official pages behind this answer'
+                : 'Official pages searched'}
           </h3>
           <SourceList turnId={turnId} items={cited.length ? cited : uncited} />
           {cited.length > 0 && uncited.length > 0 && (
@@ -113,6 +119,29 @@ function Answer({ turnId, response, view }: { turnId: string; response: AskRespo
         </section>
       )}
     </>
+  )
+}
+
+const NOT_COVERED_REASON: Record<Exclude<AnswerStatus, 'answered'>, string> = {
+  out_of_scope: 'This question is outside what the assistant covers: Spanish visas, permits, taxes and Social Security.',
+  weak_match: 'No official page matched this question closely enough, so the assistant did not guess.',
+  model: 'The official pages found don’t answer this question.',
+}
+
+/** A rubber-stamp notice for "I don't know" answers, so they never read like a real answer. */
+function NotCovered({ status, confidence }: { status: Exclude<AnswerStatus, 'answered'>; confidence: number | null }) {
+  return (
+    <div className="not-covered" role="note">
+      <span className="not-covered__stamp" aria-hidden="true">
+        No answer · <span lang="es">Sin respuesta</span>
+      </span>
+      <p className="not-covered__reason">
+        {NOT_COVERED_REASON[status]}
+        {status === 'weak_match' && confidence !== null && (
+          <span className="not-covered__score"> Best match: {Math.round(confidence * 100)}%.</span>
+        )}
+      </p>
+    </div>
   )
 }
 

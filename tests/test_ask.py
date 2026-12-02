@@ -321,3 +321,52 @@ def test_tax_queries_make_room_for_more_chunks():
 def test_system_prompt_asks_for_figures():
     from ask import SYSTEM_PROMPT
     assert "base x total rate" in SYSTEM_PROMPT
+
+
+# --- "I don't know" -------------------------------------------------------------------------
+
+from ask import (  # noqa: E402
+    ANSWERED, MIN_SIMILARITY, NOT_COVERED_OUT_OF_SCOPE, NOT_COVERED_WEAK_MATCH, answer_question,
+    best_similarity, check_coverage, model_said_dont_know, to_spanish_queries,
+)
+
+
+def test_rewrite_flags_off_topic_questions():
+    assert to_spanish_queries("paella recipe?", FakeLLM("OUT_OF_SCOPE")) == []
+    assert to_spanish_queries("paella recipe?", FakeLLM("OUT_OF_SCOPE.")) == []
+    assert to_spanish_queries("digital nomad?", FakeLLM("visado teletrabajador")) == ["visado teletrabajador"]
+
+
+def test_best_similarity_ignores_keyword_only_hits():
+    assert best_similarity([(make_doc("a"), 0.4), (make_doc("b"), None), (make_doc("c"), 0.2)]) == 0.8
+    assert best_similarity([(make_doc("b"), None)]) is None
+    assert best_similarity([]) is None
+
+
+def test_check_coverage():
+    strong = [(make_doc("a"), 1 - MIN_SIMILARITY - 0.01)]   # just above the threshold
+    weak = [(make_doc("a"), 1 - MIN_SIMILARITY + 0.01)]     # just below it
+    assert check_coverage(["q"], strong) == ANSWERED
+    assert check_coverage(["q"], weak) == NOT_COVERED_WEAK_MATCH
+    assert check_coverage(["q"], [(make_doc("a"), None)]) == NOT_COVERED_WEAK_MATCH  # keyword hits only
+    assert check_coverage([], strong) == NOT_COVERED_OUT_OF_SCOPE
+
+
+def test_model_said_dont_know():
+    assert model_said_dont_know("## English\nI don't know. Not covered.\n\n## Español\nNo lo sé.")
+    assert model_said_dont_know("## English\nI don’t know.\n## Español\nNo lo sé.")
+    assert not model_said_dont_know("## English\nYou need X [1]. I don't know the fee.\n## Español\nX")
+
+
+def test_answer_question_skips_the_answer_call_for_weak_matches():
+    llm = ScriptedLLM(["consulta"])  # a second call would fail: there is no second reply
+    result = answer_question("car registration?", AnyQueryStore([(make_doc("a"), 0.9)]), llm)
+    assert result.status == NOT_COVERED_WEAK_MATCH
+    assert result.answer.startswith("## English\nI don't know.")
+    assert round(result.confidence, 2) == 0.1
+
+
+def test_retrieve_without_a_store_is_keyword_only():
+    kw = make_doc("kw", "modelo-149")
+    results = retrieve("english", ["spanish"], None, FakeKeywordIndex({"spanish": [kw]}))
+    assert results == [(kw, None)]

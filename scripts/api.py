@@ -23,7 +23,7 @@ import os
 import re
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -75,6 +75,10 @@ class AskResponse(BaseModel):
     answer_en: str
     answer_es: str
     sources: list[Source]
+    # "I don't know": answered, or why not. out_of_scope = not about Spanish visas/taxes;
+    # weak_match = no official page matches closely; model = the pages found don't answer it.
+    status: Literal["answered", "out_of_scope", "weak_match", "model"]
+    confidence: float | None   # best similarity of the pages found (0 to 1), None if no search ran
 
 
 class HealthResponse(BaseModel):
@@ -155,4 +159,6 @@ def ask_route(body: AskRequest, services: ServicesDep) -> AskResponse:
         answer_en=answer_en,
         answer_es=answer_es,
         sources=[Source(**page) for page in group_sources(result.results)],
+        status=result.status,
+        confidence=None if result.confidence is None else round(result.confidence, 3),
     )

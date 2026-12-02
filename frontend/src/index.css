@@ -17,6 +17,7 @@
   --stamp-tint: #e9e3f6;
   --rule: #cdd6ce;
   --danger: #a3322a;
+  --notice: #8a5300;
 
   --sans: 'Schibsted Grotesk Variable', system-ui, sans-serif;
   --serif: 'Literata Variable', Georgia, serif;
@@ -48,6 +49,7 @@
     --stamp-tint: #2a2440;
     --rule: #2d3a40;
     --danger: #f0938a;
+    --notice: #e8b664;
   }
 }
 
@@ -386,6 +388,38 @@ textarea {
   margin: -0.5rem 0 1.25rem;
   font-size: 0.9375rem;
   color: var(--ink-soft);
+}
+
+/* "I don't know": a rubber stamp in ochre, so it can't be mistaken for an answer */
+.not-covered {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  max-width: 48rem;
+  margin: 0 0 1.25rem;
+}
+.not-covered__stamp {
+  display: inline-block;
+  padding: 0.3rem 0.75rem 0.25rem;
+  border: 2px solid var(--notice);
+  border-radius: 6px;
+  color: var(--notice);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: rotate(-2deg);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--notice) 18%, transparent);
+}
+.not-covered__reason {
+  flex: 1 1 20rem;
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--ink-soft);
+}
+.not-covered__score {
+  font-variant-numeric: tabular-nums;
 }
 
 .turn__error {

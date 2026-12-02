@@ -15,6 +15,13 @@ export interface Source {
   similarity: number | null
 }
 
+/**
+ * "I don't know" states. answered = a real answer; the others explain why there isn't one:
+ * out_of_scope = not about Spanish visas/taxes, weak_match = no official page matched closely,
+ * model = the pages found don't answer it.
+ */
+export type AnswerStatus = 'answered' | 'out_of_scope' | 'weak_match' | 'model'
+
 export interface AskResponse {
   question: string
   standalone_question: string
@@ -22,6 +29,8 @@ export interface AskResponse {
   answer_en: string
   answer_es: string
   sources: Source[]
+  status: AnswerStatus
+  confidence: number | null // best match of the pages found, 0 to 1
 }
 
 export interface HistoryTurn {

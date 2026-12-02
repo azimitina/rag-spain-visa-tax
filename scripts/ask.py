@@ -17,6 +17,12 @@ This is the "G" in RAG (Retrieval-Augmented Generation):
   3. Generate  An OpenAI chat model writes the answer using ONLY those chunks,
                and cites them by number.
 
+"I don't know" (see check_coverage): rather than let the model improvise, we stop early
+when the question is not about Spanish visas/taxes (the rewrite step flags it), or when
+even the best matching chunk is a weak match. Neither check costs an extra API call, and
+both skip the expensive answer call. If the model itself finds the chunks don't answer
+the question, it starts with "I don't know." and we flag that too.
+
 Frontend analogy: retrieval is the data fetch, the prompt is the template, and the
 chat model is the render step. The conversation history is like app state: each
 request is still stateless, so we pass the state along with it.
@@ -30,6 +36,7 @@ plus 2-3 short calls to rewrite the question: about $0.005 to $0.02 per question
 """
 
 import os
+import re
 import sys
 from dataclasses import dataclass
 
@@ -90,6 +97,13 @@ TAX_PROFILES = {
 
 RRF_K = 60  # standard constant for Reciprocal Rank Fusion (see retrieve)
 
+# How much a keyword (BM25) ranking counts in the merge, next to 1.0 for a vector ranking.
+# Tuned with eval_retrieval.py: at 1.0 exact-word matches pushed the right page off #1 more
+# often (hit@1 73% vs 77% for 0.5, same rewrites); 0.3 to 0.6 all scored the same.
+# Keyword search still adds pages vector search misses, and each query's best keyword hit
+# always gets a place (see retrieve).
+KEYWORD_WEIGHT = 0.5
+
 MAX_CHUNKS = 36  # about 10,000 tokens per question
 
 EXTRA_PER_TAX_QUERY = 2  # extra chunks per "tax:" query, so one permit's taxes don't crowd out another's
@@ -99,6 +113,39 @@ MAX_CHUNKS_PER_PAGE = 3  # stop one long page from filling every slot
 HISTORY_TURNS = 3  # how many earlier question/answer pairs to remember
 
 QUIT_WORDS = {"quit", "exit", "q", "salir"}  # typed in interactive mode to stop
+
+# "I don't know" threshold: the best chunk's similarity (1 - cosine distance) must reach this.
+# Measured with eval_retrieval.py: every answerable test question scores 0.59 or more, while
+# off-topic ones (paella recipes, flights, a dog in Barcelona...) score 0.14 to 0.50. A few
+# off-topic questions score higher ("UK skilled worker visa" 0.59): the rewrite step's
+# OUT_OF_SCOPE flag and the model's own "I don't know" catch those.
+MIN_SIMILARITY = 0.55
+
+OUT_OF_SCOPE = "OUT_OF_SCOPE"  # what the rewrite step answers for an off-topic question
+
+# Why we didn't answer. Like the status of a fetch: the UI shows a different card for each.
+ANSWERED = "answered"
+NOT_COVERED_OUT_OF_SCOPE = "out_of_scope"  # not about Spanish visas, permits or taxes
+NOT_COVERED_WEAK_MATCH = "weak_match"      # on topic, but no page matches closely
+NOT_COVERED_BY_MODEL = "model"             # the model read the pages and found no answer
+
+# The fixed answers for the two early stops (same "## English / ## Español" format as the model).
+NOT_COVERED_ANSWERS = {
+    NOT_COVERED_OUT_OF_SCOPE: (
+        "I don't know. I can only answer questions about Spanish visas, residence and work permits, "
+        "Spanish taxes and Social Security, using official Spanish government pages.",
+        "No lo sé. Solo puedo responder preguntas sobre visados, autorizaciones de residencia y trabajo, "
+        "impuestos y Seguridad Social en España, a partir de páginas oficiales del Gobierno de España.",
+    ),
+    NOT_COVERED_WEAK_MATCH: (
+        "I don't know. None of the official pages I have matches this question closely enough to answer it "
+        "reliably. Try naming the permit or tax you mean (for example \"digital nomad visa\", "
+        "\"self-employed permit\" or \"IRPF income tax\").",
+        "No lo sé. Ninguna de las páginas oficiales que tengo se ajusta lo bastante a esta pregunta para "
+        "responderla con fiabilidad. Prueba a nombrar la autorización o el impuesto (por ejemplo "
+        "\"visado de teletrabajador de carácter internacional\", \"autorización por cuenta propia\" o \"IRPF\").",
+    ),
+}
 
 # OpenAI's small, cheap chat model: about $0.005 for a simple question and $0.02 for a big
 # comparison. gpt-5.4 is more careful in comparisons but costs about 7x more and is much slower.
@@ -114,7 +161,7 @@ Rules:
 - Do not apologise and do not start with what is missing.
 - Sources often give general rules rather than your exact case. Apply them: if a source gives the requirements of a permit, or the general rules for switching (modificación), use them for the user's situation and say which source each rule comes from. Don't call something "not covered" just because the user's exact situation isn't named.
 - When a source says when something applies (for example when a service is taxed by Spanish VAT), work out whether the user's case meets those conditions and say the result plainly, for example "under this rule, services to a business client established outside Spain are not taxed by Spanish VAT".
-- Only if none of the sources is relevant, say in one sentence that the official sources here don't cover it, and suggest how to rephrase.
+- Only if none of the sources is relevant to the question, start the English answer with exactly "I don't know." and the Spanish one with exactly "No lo sé.", then say in one sentence that the official sources here don't cover it, and suggest how to rephrase. Never start with "I don't know." when you can answer at least part of the question. Sources about a different tax, permit or procedure than the one asked (for example income tax when the question is about inheritance tax) are not relevant: don't answer from them.
 - Cite sources inline with their numbers, like [1] or [2][3], after each claim they support.
 - The sources are official Spanish pages. Keep official Spanish terms (for example the name of a permit or a tax form) and explain them in English.
 - Be concise and practical. Use short bullet points where they help.
@@ -166,6 +213,7 @@ REWRITE_PROMPT = f"""Turn the user's question into Spanish search queries, phras
   who must join RETA -> quién está incluido obligatoriamente en el RETA trabajadores por cuenta propia
   how much is the self-employed / RETA monthly payment -> bases mínima y máxima de cotización RETA por tramos de rendimientos netos y tipos de cotización
 - No search operators (no "site:", "OR", quotes).
+- Off-topic questions: reply with exactly {OUT_OF_SCOPE} and nothing else ONLY when the question is clearly not about immigration to Spain, Spanish taxes or Spanish Social Security: for example recipes, weather, sport, flights or travel prices, pets, another country's own visas or taxes (US green card, UK visa, Portuguese tax, a French Schengen visa), or everyday admin in Spain such as cars, driving licences or bank accounts. Everything about Spanish or EU permits and visas (EU Blue Card, Ley 14/2013, job search, non-lucrative, student, family, arraigo, nationality), money or salary requirements, income tax, deductions and expenses, VAT, tax residence or Social Security is on topic. When in doubt, write queries.
 Reply with the queries only, one per line, no numbering."""
 
 
@@ -244,8 +292,43 @@ def expand_tax_profiles(queries: list[str]) -> list[str]:
 
 
 def to_spanish_queries(question: str, llm) -> list[str]:
+    """The Spanish searches for the question, or [] if the question is off-topic."""
     response = llm.invoke([SystemMessage(REWRITE_PROMPT), HumanMessage(question)])
-    return expand_tax_profiles(parse_queries(response.content)) or [question]
+    queries = parse_queries(response.content)
+    if any(q.strip(" .").upper() == OUT_OF_SCOPE for q in queries):
+        return []
+    return expand_tax_profiles(queries) or [question]
+
+
+def best_similarity(results) -> float | None:
+    """The closest vector match among the results (1 = same meaning), or None if there is none."""
+    similarities = [1 - distance for _doc, distance in results if distance is not None]
+    return max(similarities, default=None)
+
+
+def check_coverage(spanish_queries: list[str], results) -> str:
+    """Should we answer at all? Returns ANSWERED or the reason not to. No API calls.
+
+    Like a guard clause at the top of a component: `if (!data) return <Empty />`.
+    """
+    if not spanish_queries:
+        return NOT_COVERED_OUT_OF_SCOPE
+    best = best_similarity(results)
+    if best is None or best < MIN_SIMILARITY:
+        return NOT_COVERED_WEAK_MATCH
+    return ANSWERED
+
+
+def model_said_dont_know(answer: str) -> bool:
+    """Did the model start its English answer with "I don't know."? (straight or curly apostrophe)"""
+    english = re.split(r"^## Español", answer, maxsplit=1, flags=re.MULTILINE)[0]
+    english = re.sub(r"^\s*## English[ \t]*\n", "", english)
+    return bool(re.match(r"\s*I don['’]t know", english))
+
+
+def not_covered_answer(status: str) -> str:
+    english, spanish = NOT_COVERED_ANSWERS[status]
+    return f"## English\n{english}\n\n## Español\n{spanish}"
 
 
 def get_keyword_index() -> KeywordIndex | None:
@@ -261,6 +344,8 @@ def is_tax_query(query: str) -> bool:
 
 def retrieve(question: str, spanish_queries: list[str], store, keyword_index=None):
     """Hybrid search: every query goes to the vector store and (if given) the keyword index.
+
+    store=None runs keyword search only (used by eval_retrieval.py to compare the two).
 
     The result lists are merged with Reciprocal Rank Fusion (RRF): each chunk gets
     1 / (60 + its rank) from every list it appears in, and we sort by the total. A chunk
@@ -279,10 +364,10 @@ def retrieve(question: str, spanish_queries: list[str], store, keyword_index=Non
     docs: dict[str, Document] = {}        # chunk_id -> the chunk
     distances: dict[str, float] = {}      # chunk_id -> best vector distance
 
-    def add(ranked_docs):
+    def add(ranked_docs, weight=1.0):
         for rank, doc in enumerate(ranked_docs, start=1):
             chunk_id = doc.metadata["chunk_id"]
-            fused[chunk_id] = fused.get(chunk_id, 0.0) + 1 / (RRF_K + rank)
+            fused[chunk_id] = fused.get(chunk_id, 0.0) + weight / (RRF_K + rank)
             docs.setdefault(chunk_id, doc)
 
     tax_queries = [q for q in spanish_queries if is_tax_query(q)]
@@ -294,7 +379,7 @@ def retrieve(question: str, spanish_queries: list[str], store, keyword_index=Non
             query = query[len(TAX_PREFIX):].strip()
         # Chroma's filter is like a WHERE clause on the chunk's metadata.
         where = {"filter": {"area": "tax"}} if tax_only else {}
-        vector_results = store.similarity_search_with_score(query, k=TOP_K, **where)
+        vector_results = store.similarity_search_with_score(query, k=TOP_K, **where) if store is not None else []
         for doc, distance in vector_results:
             chunk_id = doc.metadata["chunk_id"]
             distances[chunk_id] = min(distance, distances.get(chunk_id, distance))
@@ -305,7 +390,7 @@ def retrieve(question: str, spanish_queries: list[str], store, keyword_index=Non
             hits = keyword_index.search(query, k=None if tax_only else TOP_K)
             if tax_only:
                 hits = [doc for doc in hits if doc.metadata.get("area") == "tax"][:TOP_K]
-            add(hits)
+            add(hits, KEYWORD_WEIGHT)
             if is_spanish and hits:
                 reserved.append(hits[0].metadata["chunk_id"])  # the best exact-word match too
 
@@ -337,6 +422,8 @@ class AnswerResult:
     spanish_queries: list[str]
     results: list               # (doc, distance) pairs, in citation order
     answer: str                 # "## English ... ## Español ..."
+    status: str = ANSWERED      # or one of the NOT_COVERED_* reasons ("I don't know")
+    confidence: float | None = None  # best similarity of the chunks found (0 to 1)
 
 
 def answer_question(question: str, store, llm, history: list[tuple[str, str]] | None = None, keyword_index=None) -> AnswerResult:
@@ -346,7 +433,14 @@ def answer_question(question: str, store, llm, history: list[tuple[str, str]] | 
 
     # 1. Retrieve
     spanish_queries = to_spanish_queries(standalone, llm)
+    if not spanish_queries:  # off-topic: don't even search
+        status = NOT_COVERED_OUT_OF_SCOPE
+        return AnswerResult(question, standalone, [], [], not_covered_answer(status), status)
     results = retrieve(standalone, spanish_queries, store, keyword_index)
+    confidence = best_similarity(results)
+    status = check_coverage(spanish_queries, results)
+    if status != ANSWERED:  # weak matches: say so instead of guessing (and skip the costly call)
+        return AnswerResult(question, standalone, spanish_queries, results, not_covered_answer(status), status, confidence)
 
     # 2. Augment
     user_message = (
@@ -356,7 +450,8 @@ def answer_question(question: str, store, llm, history: list[tuple[str, str]] | 
 
     # 3. Generate
     response = llm.invoke([SystemMessage(SYSTEM_PROMPT), HumanMessage(user_message)])
-    return AnswerResult(question, standalone, spanish_queries, results, response.content)
+    status = NOT_COVERED_BY_MODEL if model_said_dont_know(response.content) else ANSWERED
+    return AnswerResult(question, standalone, spanish_queries, results, response.content, status, confidence)
 
 
 def ask(question: str, store, llm, history: list[tuple[str, str]] | None = None, keyword_index=None) -> str:
@@ -370,9 +465,12 @@ def ask(question: str, store, llm, history: list[tuple[str, str]] | None = None,
         print(f"Understood as: {result.standalone}")
     for query in result.spanish_queries:
         print(f"Searched in Spanish as: {query}")
+    if result.confidence is not None:
+        print(f"Best match: {result.confidence:.2f} (answers need {MIN_SIMILARITY})")
     print()
     print(result.answer)
-    print_sources(result.results)
+    if result.results:
+        print_sources(result.results)
     print()
 
     history.append((result.standalone, result.answer))
