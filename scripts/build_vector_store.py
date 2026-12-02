@@ -17,8 +17,9 @@ Cost: 178 chunks is about 45,000 tokens, which is well under $0.01 with text-emb
 import json
 
 from langchain_core.documents import Document
+from openai import OpenAIError
 
-from vector_store import CHROMA_DIR, CHUNKS_FILE, PROJECT_ROOT, get_vector_store
+from vector_store import CHROMA_DIR, CHUNKS_FILE, PROJECT_ROOT, explain_openai_error, get_vector_store
 
 # How many chunks to send to OpenAI per request. Like paginating API calls instead of
 # sending one giant request: smaller requests are less likely to hit size limits.
@@ -40,6 +41,15 @@ def load_chunks(path=CHUNKS_FILE) -> list[Document]:
 
 
 def main() -> None:
+    if not CHUNKS_FILE.exists():
+        raise SystemExit("No chunks yet. Run python scripts/download_sources.py, then python scripts/split_into_chunks.py first.")
+    try:
+        build()
+    except OpenAIError as error:
+        raise SystemExit(explain_openai_error(error))
+
+
+def build() -> None:
     documents = load_chunks()
     print(f"Loaded {len(documents)} chunks from {CHUNKS_FILE.relative_to(PROJECT_ROOT)}")
 

@@ -31,7 +31,7 @@ from openai import OpenAIError
 from pydantic import BaseModel, StringConstraints
 
 from ask import HISTORY_TURNS, answer_question, get_chat_model, get_keyword_index, group_sources
-from vector_store import get_vector_store
+from vector_store import BUILD_HELP, explain_openai_error, get_vector_store, index_is_empty
 
 logger = logging.getLogger("uvicorn.error")  # shows up in the uvicorn terminal
 
@@ -99,6 +99,8 @@ class Services:
 async def lifespan(app: FastAPI):
     # Opening Chroma and building the keyword index is slow, so do it once, not per request.
     app.state.services = Services(get_vector_store(), get_chat_model(), get_keyword_index())
+    if index_is_empty(app.state.services.store):
+        logger.warning(BUILD_HELP)
     yield  # the server runs while we are paused here
 
 
@@ -144,13 +146,16 @@ def health(services: ServicesDep) -> HealthResponse:
 
 @app.post("/ask")
 def ask_route(body: AskRequest, services: ServicesDep) -> AskResponse:
+    if index_is_empty(services.store):
+        # Without this, every question would get "I don't know", which hides the real problem.
+        raise HTTPException(status_code=503, detail=BUILD_HELP)
     history = [(turn.question, turn.answer) for turn in body.history[-HISTORY_TURNS:]]
     try:
         result = answer_question(body.question, services.store, services.llm, history, services.keyword_index)
-    except OpenAIError:
-        # Log the details here; the browser only gets a safe message.
+    except OpenAIError as error:
+        # Log the details here; the browser only gets a plain message (never the key).
         logger.exception("OpenAI call failed")
-        raise HTTPException(status_code=502, detail="The AI service is unavailable. Please try again.")
+        raise HTTPException(status_code=502, detail=explain_openai_error(error))
     answer_en, answer_es = split_languages(result.answer)
     return AskResponse(
         question=result.question,

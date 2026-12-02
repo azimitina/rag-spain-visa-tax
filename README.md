@@ -74,20 +74,26 @@ A third check asks 12 questions the app should not answer (a paella recipe, a US
 
 The Spanish queries are written by the model and vary slightly between runs, so scores move by a few points. By topic, requirements and switching score best; family questions are the weakest.
 
-## Run it
+## Run it on your computer
 
-Needs Python 3.10+ (developed with 3.12), Node.js 20+ for the web app, and your own OpenAI API key.
+You need Python 3.10+ (developed with 3.12), Node.js 20+, git, and your own OpenAI API key. Setup takes about 10 minutes, most of it downloading the official pages.
+
+### 1. Get the code and install the Python packages
 
 ```bash
-python3.12 -m venv .venv
+git clone https://github.com/azimitina/rag-spain-visa-tax.git
+cd rag-spain-visa-tax
+python3 -m venv .venv
 source .venv/bin/activate              # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### Add your OpenAI API key
+Run `source .venv/bin/activate` again in every new terminal before the Python commands below.
+
+### 2. Add your OpenAI API key
 
 1. Create a key at <https://platform.openai.com/api-keys> (you need an OpenAI account with a payment method or credits).
-2. In the project folder, copy the example file:
+2. Copy the example file:
 
    ```bash
    cp .env.example .env                 # Windows: copy .env.example .env
@@ -95,32 +101,64 @@ pip install -r requirements.txt
 
 3. Open `.env` and paste your key after `OPENAI_API_KEY=`, so the line reads `OPENAI_API_KEY=sk-...` (no quotes or spaces).
 
-`.env` is listed in `.gitignore`, so your key stays on your computer and is never committed. Only the Python scripts and the local API read it; the web app never sees it. To keep costs predictable, you can set a monthly budget in the OpenAI dashboard under Settings > Limits.
+### 3. Build the search index (once)
 
-Build the search index (once, and again after changing the sources):
+The search index is not in the repository: you build it on your computer from the official pages.
 
-| Command | What it does |
-|---|---|
-| `python scripts/download_sources.py` | Downloads the official pages and PDFs into `data/raw/` |
-| `python scripts/split_into_chunks.py` | Cuts them into small pieces (plus the hand-saved pages) |
-| `python scripts/build_vector_store.py` | Embeds the pieces into a local Chroma database |
+```bash
+python scripts/download_sources.py     # downloads the official pages and PDFs into data/raw/
+python scripts/split_into_chunks.py    # cuts them into small pieces (plus the hand-saved pages)
+python scripts/build_vector_store.py   # embeds the pieces into a local Chroma database in data/chroma/
+```
 
-Ask questions:
+Embedding about 1,080 pieces costs less than one cent. Run the three commands again only after changing the sources.
+
+### 4. Start the API (terminal 1)
+
+```bash
+uvicorn api:app --app-dir scripts --reload
+```
+
+It runs at <http://127.0.0.1:8000>. Open <http://127.0.0.1:8000/docs> to try it in the browser.
+
+### 5. Start the web app (terminal 2)
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open <http://localhost:5173> and ask a question. Answers show English and Spanish side by side (or one language, from the switch at the top), and each citation jumps to the official page it came from.
+
+### Or ask in the terminal
 
 ```bash
 python scripts/ask.py                                              # chat: follow-ups work, type "quit" to stop
 python scripts/ask.py "How much is the monthly RETA payment in 2026?"  # one question
 ```
 
+### Your key stays on your computer
+
+- `.env` is listed in `.gitignore`, so your key is never committed. Never paste it into code, an issue or a chat.
+- Only the Python scripts and the local API read it. The web app never receives it: the browser sends questions to your local API, and the API is the only part that talks to OpenAI. In frontend terms, it is a backend proxy that keeps the secret server-side.
+- The API listens on `127.0.0.1`, so only your own computer can use it. Don't start it with `--host 0.0.0.0` or put it online: anyone who can reach it could ask questions on your bill.
+- To keep costs predictable, set a monthly budget in the OpenAI dashboard under Settings > Limits.
+
 The chat model is `gpt-5.4-mini` by default (about $0.005 to $0.02 per question). Set `OPENAI_CHAT_MODEL=gpt-5.4` in `.env` for more careful comparisons, at about 7x the cost and a much slower answer.
 
-## Run the API
+### If something goes wrong
 
-```bash
-uvicorn api:app --app-dir scripts --reload
-```
+| You see | What to do |
+|---|---|
+| "No OpenAI API key found" | `.env` is missing or the key line is empty. Do step 2. |
+| "OPENAI_API_KEY in .env doesn't look like an OpenAI key" | Paste the whole key, starting with `sk-`, with no quotes. |
+| "OpenAI rejected the API key in .env" | The key was mistyped, revoked or deleted. Create a new one, paste it into `.env`, and restart the API. |
+| "Your OpenAI account has no credits left" | Add credits in the OpenAI billing page. |
+| "The search index is empty" / "No chunks yet" | Run the three commands in step 3, then restart the API. |
+| "Couldn't reach the API" in the web app | Start the API (step 4) in another terminal. |
 
-Open <http://127.0.0.1:8000/docs> to try it in the browser.
+## API reference
 
 | Endpoint | What it does |
 |---|---|
@@ -131,19 +169,7 @@ Open <http://127.0.0.1:8000/docs> to try it in the browser.
 curl -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json" -d '{"question": "How long is the digital nomad permit?"}'
 ```
 
-The API keeps no state: for follow-ups, send earlier turns back as `history`, using `standalone_question` and `answer` from each response. Local dev servers on ports 5173 and 3000 are allowed by CORS; set a `CORS_ORIGINS` shell variable (comma-separated) to change that.
-
-## Run the web app
-
-The React app in `frontend/` talks to the API above, so start the API first.
-
-```bash
-cd frontend
-npm install
-npm run dev      # http://localhost:5173
-```
-
-It reads the API address from `VITE_API_URL` (default `http://127.0.0.1:8000`). Copy `frontend/.env.example` to `frontend/.env.local` to change it. Answers show English and Spanish side by side (or one language, from the switch at the top), and each citation jumps to the official page it came from.
+The API keeps no state: for follow-ups, send earlier turns back as `history`, using `standalone_question` and `answer` from each response. Local dev servers on ports 5173 and 3000 are allowed by CORS; set a `CORS_ORIGINS` shell variable (comma-separated) to change that. The web app reads the API address from `VITE_API_URL` (default `http://127.0.0.1:8000`); copy `frontend/.env.example` to `frontend/.env.local` to change it.
 
 ## Run the tests
 
@@ -153,7 +179,7 @@ It reads the API address from `VITE_API_URL` (default `http://127.0.0.1:8000`). 
 | `python scripts/eval_retrieval.py` | Search quality on the 44 known questions (table above), per topic, and the "I don't know" check | Yes (a few cents) |
 
 ```bash
-pytest          # 90 tests, about 2 seconds
+pytest          # 108 tests, about 2 seconds
 pytest -v       # one line per test
 ```
 

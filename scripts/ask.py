@@ -43,10 +43,11 @@ from dataclasses import dataclass
 from langchain_core.documents import Document
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
+from openai import OpenAIError
 
 from build_vector_store import load_chunks
 from keyword_search import KeywordIndex
-from vector_store import CHUNKS_FILE, get_vector_store
+from vector_store import BUILD_HELP, CHUNKS_FILE, explain_openai_error, get_vector_store, index_is_empty
 
 TOP_K = 10  # how many chunks to give the model per question
 
@@ -478,7 +479,16 @@ def ask(question: str, store, llm, history: list[tuple[str, str]] | None = None,
 
 
 def main() -> None:
+    try:
+        run_cli()
+    except OpenAIError as error:
+        raise SystemExit(explain_openai_error(error))
+
+
+def run_cli() -> None:
     store = get_vector_store()
+    if index_is_empty(store):
+        raise SystemExit(BUILD_HELP)
     llm = get_chat_model()
     keyword_index = get_keyword_index()
 

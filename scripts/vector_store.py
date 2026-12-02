@@ -32,6 +32,7 @@ from pathlib import Path
 from dotenv import load_dotenv                 # reads .env into environment variables
 from langchain_chroma import Chroma            # LangChain wrapper around the Chroma DB
 from langchain_openai import OpenAIEmbeddings  # calls OpenAI's embedding API
+from openai import AuthenticationError, RateLimitError
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CHUNKS_FILE = PROJECT_ROOT / "data" / "chunks" / "chunks.jsonl"
@@ -45,9 +46,51 @@ def get_embeddings() -> OpenAIEmbeddings:
     # Like process.env in Node: load_dotenv() copies OPENAI_API_KEY from .env into the
     # environment, and OpenAIEmbeddings reads it from there. The key never appears in code.
     load_dotenv(PROJECT_ROOT / ".env")
-    if not os.environ.get("OPENAI_API_KEY"):
-        raise SystemExit("OPENAI_API_KEY is missing. Add a line OPENAI_API_KEY=sk-... to the .env file in the project folder.")
+    check_api_key(os.environ.get("OPENAI_API_KEY", ""))
     return OpenAIEmbeddings(model=EMBEDDING_MODEL)
+
+
+KEY_HELP = (
+    "Copy .env.example to .env in the project folder, then paste your own key after "
+    "OPENAI_API_KEY= (create one at https://platform.openai.com/api-keys)."
+)
+
+
+def check_api_key(key: str) -> None:
+    """Stop with a clear message if the key is missing or still the placeholder.
+
+    Like a guard at the top of a Node server: `if (!process.env.OPENAI_API_KEY) exit(1)`.
+    The messages never print the key itself.
+    """
+    key = key.strip()
+    if not key:
+        raise SystemExit(f"No OpenAI API key found. {KEY_HELP}")
+    if key == "sk-..." or not key.startswith("sk-"):
+        raise SystemExit(f"OPENAI_API_KEY in .env doesn't look like an OpenAI key (they start with sk-). {KEY_HELP}")
+
+
+def explain_openai_error(error: Exception) -> str:
+    """A plain-language message for a failed OpenAI call. Safe to show in the browser: no key."""
+    if isinstance(error, AuthenticationError):
+        return ("OpenAI rejected the API key in .env. Check that it was copied in full and is still "
+                "active at https://platform.openai.com/api-keys, then restart.")
+    if isinstance(error, RateLimitError):
+        if getattr(error, "code", None) == "insufficient_quota":
+            return ("Your OpenAI account has no credits left. Add some at "
+                    "https://platform.openai.com/settings/organization/billing, then try again.")
+        return "OpenAI is limiting requests right now. Wait a minute and try again."
+    return "The AI service is unavailable. Please try again."
+
+
+BUILD_HELP = (
+    "The search index is empty. Build it once from the project folder: "
+    "python scripts/download_sources.py, then python scripts/split_into_chunks.py, "
+    "then python scripts/build_vector_store.py."
+)
+
+
+def index_is_empty(store) -> bool:
+    return store._collection.count() == 0
 
 
 def get_vector_store() -> Chroma:
