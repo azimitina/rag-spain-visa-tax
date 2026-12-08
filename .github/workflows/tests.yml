@@ -1,0 +1,21 @@
+# Runs the unit tests on every push and pull request, like a CI check on a frontend repo.
+# The tests use a fake model and database, so they need no OpenAI key and cost nothing.
+# The answer eval (scripts/eval_answers.py) is run by hand instead: it calls OpenAI.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -v

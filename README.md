@@ -1,5 +1,7 @@
 # Spain Visa & Tax Assistant (RAG)
 
+[![Tests](https://github.com/azimitina/rag-spain-visa-tax/actions/workflows/tests.yml/badge.svg)](https://github.com/azimitina/rag-spain-visa-tax/actions/workflows/tests.yml)
+
 Ask a question in English about moving to or living in Spain, and get an answer in **English and Spanish**, built only from official government pages, with a link to the exact page behind each claim.
 
 It is built around the questions you actually face when you move to Spain on a visa:
@@ -227,7 +229,7 @@ The API keeps no state: for follow-ups, send earlier turns back as `history`, us
 
 | Command | What it checks | Needs API key? |
 |---|---|---|
-| `pytest` | Unit tests for every script: search merging, keyword search, chunking, the sources list, the coverage grid and the API. Uses a fake model and database. | No |
+| `pytest` | Runs on every push and pull request (GitHub Actions, badge at the top). Unit tests for every script: search merging, keyword search, chunking, the sources list, the coverage grid and the API. Uses a fake model and database. | No |
 | `python scripts/eval_retrieval.py` | Search quality on the 44 known questions (table above), per topic, and the "I don't know" check | Yes (a few cents) |
 | `python scripts/eval_answers.py` | Answer quality on 35 questions, graded by a judge model, compared with the saved baseline, and checked against a pass bar (exits with an error on FAIL) (`--save-baseline` to replace it, `--only id1,id2` for a quick check, `--top-k 20` and similar to try a search setting) | Yes (under $1 a run) |
 
