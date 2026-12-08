@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AskError, askQuestion, type HistoryTurn } from './api'
 import { Composer } from './components/Composer'
+import { ThemeButton } from './components/ThemeButton'
 import { TurnView, type Turn, type View } from './components/TurnView'
 
 const EXAMPLES = [
@@ -103,6 +104,7 @@ export default function App() {
             Start over
           </button>
         )}
+        <ThemeButton />
       </header>
 
       <main className="main">
