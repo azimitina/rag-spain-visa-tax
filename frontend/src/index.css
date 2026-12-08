@@ -4,7 +4,9 @@
     headline and column, the input's focus ring).
   - Blue (--source): the way back to official sources (citations, source links, focus
     outlines, the "working" bar).
-  - Ochre (--notice): "not covered" and the advice disclaimer. Errors use --danger.
+  - Ochre (--notice): "not covered" and the advice disclaimer.
+  Errors get no colour of their own, so they can't be confused with the red "do this"
+  colour: they are a neutral panel with a heavy ink bar and an "!" badge.
   Every text pair meets WCAG AA contrast in light and dark.
 */
 
@@ -20,7 +22,6 @@
   --source: #2759a2;
   --source-tint: #e3ebf6;
   --rule: #dedbd6;
-  --danger: #a3322a;
   --notice: #8a5300;
 
   --sans: 'Schibsted Grotesk Variable', system-ui, sans-serif;
@@ -53,7 +54,6 @@
     --source: #7aaeef;
     --source-tint: #1d2a3d;
     --rule: #2e3238;
-    --danger: #f0938a;
     --notice: #e8b664;
   }
 }
@@ -467,12 +467,28 @@ textarea {
   align-items: center;
   gap: 0.75rem 1rem;
   padding: 1rem 1.25rem;
-  border: 1px solid var(--danger);
+  border: 1px solid var(--rule);
+  border-left: 5px solid var(--ink);
   border-radius: 12px;
-  color: var(--danger);
+  background: color-mix(in srgb, var(--ink) 5%, var(--sheet));
+  color: var(--ink);
+}
+.turn__error::before {
+  content: '!';
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--sheet);
+  font-weight: 800;
 }
 .turn__error p {
+  flex: 1 1 14rem;
   margin: 0;
+  font-weight: 550;
 }
 
 .pending {
