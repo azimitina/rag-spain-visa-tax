@@ -108,6 +108,17 @@ Finding the right page is not enough: the answer also has to say the right thing
 
 The scores are saved in [`data/eval/answer_baseline.json`](data/eval/answer_baseline.json), and every run is compared with it, listing any question that passed before and fails now. A second run with no code change scored 80% facts and 70% correct, with two different questions flipping, so treat a change of a few points as noise.
 
+**Settings tried** (3 runs each, because answers vary run to run):
+
+| Change | Correct answers (avg) | Facts found (avg) | Kept? |
+|---|---|---|---|
+| Current: 10 chunks, keyword weight 0.5 | 75% | 83% | Yes |
+| 20 chunks to the model | 74% | 84% | No: same score, about twice the tokens per simple question |
+| 20 chunks, 20 results per search | 65% (1 run) | 78% | No |
+| Keyword weight 1.0 (as much as meaning search) | 70% (2 runs) | 78% | No: also missed "I don't know" more often |
+
+20 chunks did fix the non-lucrative family amount (the missing chunk came back), but other answers got slightly worse, so overall nothing changed. `--top-k`, `--search-k` and `--keyword-weight` try a setting without editing `ask.py`.
+
 The answers that fail most often: per-family-member income for the non-lucrative visa (the second part of the rule is in a chunk search doesn't return), the 20% rate in modelo 130 payments, the non-resident rate for Liechtenstein, the renewal routes for an employee permit, and family reunification (it mixes in the rule for minors).
 
 ## Run it on your computer
@@ -213,7 +224,7 @@ The API keeps no state: for follow-ups, send earlier turns back as `history`, us
 |---|---|---|
 | `pytest` | Unit tests for every script: search merging, keyword search, chunking, the sources list, the coverage grid and the API. Uses a fake model and database. | No |
 | `python scripts/eval_retrieval.py` | Search quality on the 44 known questions (table above), per topic, and the "I don't know" check | Yes (a few cents) |
-| `python scripts/eval_answers.py` | Answer quality on 35 questions, graded by a judge model and compared with the saved baseline (`--save-baseline` to replace it, `--only id1,id2` for a quick check) | Yes (under $1 a run) |
+| `python scripts/eval_answers.py` | Answer quality on 35 questions, graded by a judge model and compared with the saved baseline (`--save-baseline` to replace it, `--only id1,id2` for a quick check, `--top-k 20` and similar to try a search setting) | Yes (under $1 a run) |
 
 ```bash
 pytest          # 124 tests, about 2 seconds

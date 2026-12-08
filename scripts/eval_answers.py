@@ -39,6 +39,7 @@ Run it from the project folder (needs OPENAI_API_KEY in .env and the Chroma DB):
     python scripts/eval_answers.py                  # run all, compare with the baseline
     python scripts/eval_answers.py --save-baseline  # run all and make this the new baseline
     python scripts/eval_answers.py --only beckham-rates,tarifa-plana   # a few questions, quick check
+    python scripts/eval_answers.py --top-k 20 --keyword-weight 1.0     # try search settings without editing ask.py
 Cost: under $1 per full run with the mini models (one real answer, about the price of
 asking the app, plus one judge call that reads the same sources, per question). Answers vary a little between runs, so a change of a few
 points on one run is noise; compare several runs before trusting a small gain.
@@ -59,6 +60,7 @@ from langchain_openai import ChatOpenAI
 from openai import OpenAIError
 from pydantic import BaseModel, Field
 
+import ask
 from ask import ANSWERED, DEFAULT_CHAT_MODEL, answer_question, build_context, get_chat_model, get_keyword_index
 from vector_store import BUILD_HELP, explain_openai_error, get_vector_store, index_is_empty
 
@@ -281,7 +283,18 @@ def main() -> None:
     parser.add_argument("--save-baseline", action="store_true", help="save this run as the new baseline")
     parser.add_argument("--only", help="comma-separated question ids, for a quick check")
     parser.add_argument("--workers", type=int, default=4, help="questions answered at the same time")
+    # Try a search setting without editing ask.py, like a feature flag for one test run.
+    parser.add_argument("--top-k", type=int, help=f"chunks given to the model (ask.py: {ask.TOP_K})")
+    parser.add_argument("--search-k", type=int, help=f"results per single search (ask.py: {ask.SEARCH_K})")
+    parser.add_argument("--keyword-weight", type=float, help=f"keyword weight in the merge (ask.py: {ask.KEYWORD_WEIGHT})")
     args = parser.parse_args()
+
+    if args.save_baseline and (args.top_k or args.search_k or args.keyword_weight is not None):
+        sys.exit("--save-baseline saves what ask.py does: change the setting in ask.py instead of using a flag.")
+    for flag, name in (("top_k", "TOP_K"), ("search_k", "SEARCH_K"), ("keyword_weight", "KEYWORD_WEIGHT")):
+        if getattr(args, flag) is not None:
+            setattr(ask, name, getattr(args, flag))  # retrieve() reads these at call time
+            print(f"Trying {name} = {getattr(args, flag)}")
 
     questions = load_questions()
     if args.only:
