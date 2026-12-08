@@ -294,6 +294,201 @@
       ]
     },
     {
+      "id": "cmp-nomad-vs-autonomo",
+      "group": "comparison",
+      "question": "Compare the digital nomad visa and the regular self-employed (autónomo) permit: who can I work for, what must I show, and how long is the first permit valid?",
+      "sources": [
+        "visa-uge-teletrabajadores-faqs",
+        "visa-hoja-14-residencia-trabajo-cuenta-propia"
+      ],
+      "facts": [
+        "Digital nomad: the work is done remotely for a company located outside Spain; a self-employed digital nomad may also work for Spanish companies, up to 20% of their activity.",
+        "Autónomo permit: you run your own business or professional activity in Spain and must show that the planned investment is sufficient (and its effect on job creation, self-employment included).",
+        "Autónomo permit: you need the required professional qualification or proven experience (and professional association membership where required), and must meet the rules for opening the activity.",
+        "The first digital nomad visa is valid for one year; the first autónomo permit lasts one year and is limited to one region (comunidad autónoma) and one sector of activity."
+      ]
+    },
+    {
+      "id": "cmp-nomad-vs-nonlucrative",
+      "group": "comparison",
+      "question": "Digital nomad visa or non-lucrative visa: how much income do I need for each, and can I work on them?",
+      "sources": [
+        "visa-uge-teletrabajadores-faqs",
+        "visa-hoja-06-no-lucrativa"
+      ],
+      "facts": [
+        "Digital nomad: monthly income from work of 200% of the minimum wage (SMI).",
+        "Non-lucrative: 400% of the IPREM a month for the applicant (plus 100% of the IPREM per family member).",
+        "The non-lucrative visa is for living in Spain without working: the means must cover your stay without any work or professional activity.",
+        "The digital nomad visa allows working remotely for a company outside Spain."
+      ]
+    },
+    {
+      "id": "cmp-nomad-vs-hqp",
+      "group": "comparison",
+      "question": "Do I need a job offer from a Spanish company for the digital nomad visa, or for the highly qualified professional permit?",
+      "sources": [
+        "visa-uge-teletrabajadores-faqs",
+        "visa-uge-altamente-cualificados"
+      ],
+      "facts": [
+        "Digital nomad: no Spanish job offer is needed; you work remotely for a company located outside Spain.",
+        "Highly qualified professional: you need a job offer in Spain, for a managerial post or one that requires a higher-education qualification (or, exceptionally, at least three years of comparable experience)."
+      ]
+    },
+    {
+      "id": "cmp-nomad-social-security",
+      "group": "comparison",
+      "question": "How is Social Security different for a digital nomad who is an employee and one who is self-employed?",
+      "sources": [
+        "visa-uge-teletrabajadores-faqs"
+      ],
+      "facts": [
+        "Registering with Spanish Social Security is compulsory for both when working from Spain.",
+        "Employee: the foreign company must register with Social Security as a non-resident entity so the teleworker can be enrolled in the Régimen General.",
+        "Employee: this can only be replaced by coverage from the home country if there is a Social Security agreement between Spain and that country and the home administration issues the certificate.",
+        "Self-employed: the person registers themselves in RETA (the self-employed regime); home-country coverage cannot replace it."
+      ]
+    },
+    {
+      "id": "tax-nomad-employee-beckham",
+      "group": "visa_taxes",
+      "question": "I'm a digital nomad working as an employee for a foreign company. Can I use the Beckham regime, and what would I pay?",
+      "sources": [
+        "tax-regimen-impatriados-beckham",
+        "tax-beckham-escalas",
+        "tax-modelo-149-beckham"
+      ],
+      "facts": [
+        "Yes: the source names employees (trabajadores por cuenta ajena) with the international telework visa as meeting the move-to-Spain condition.",
+        "You must not have been tax resident in Spain in the previous five years.",
+        "You opt in with form 149 (modelo 149).",
+        "Rates: 24% on income up to €600,000 and 47% above."
+      ]
+    },
+    {
+      "id": "tax-hqp-madrid",
+      "group": "visa_taxes",
+      "question": "What income tax rates would I pay in Madrid on the highly qualified professional permit?",
+      "sources": [
+        "tax-beckham-escalas",
+        "tax-irpf-escala-general-estatal",
+        "tax-irpf-escala-autonomica-madrid"
+      ],
+      "facts": [
+        "If you can and do opt into the Beckham regime: 24% up to €600,000 and 47% above.",
+        "Otherwise ordinary income tax applies: the state scale (from 9.5% up to 24.5%) plus the Madrid regional scale.",
+        "The Madrid regional scale goes from 8.5% (first €13,362.22) up to 20.5% (above €57,320.40)."
+      ]
+    },
+    {
+      "id": "tax-nomad-freelancer",
+      "group": "visa_taxes",
+      "question": "I'm a self-employed digital nomad with business clients abroad. What taxes and Social Security do I pay?",
+      "sources": [
+        "visa-uge-teletrabajadores-faqs",
+        "tax-seg-social-reta-cotizacion-2026",
+        "tax-autonomos-pagos-fraccionados-130",
+        "tax-iva-lugar-prestacion-servicios",
+        "tax-regimen-impatriados-beckham"
+      ],
+      "facts": [
+        "You register yourself in RETA; the monthly contribution depends on your band of net income (28.30% common contingencies plus other rates on the chosen base).",
+        "You pay income tax in advance each quarter with modelo 130 (20% of net income in direct estimation).",
+        "Services to business clients established outside Spain are not taxed by Spanish VAT.",
+        "The Beckham telework route the source names is for employees (cuenta ajena) with the telework visa; the answer must not say it automatically applies to a self-employed digital nomad."
+      ]
+    },
+    {
+      "id": "tax-new-autonomo",
+      "group": "visa_taxes",
+      "question": "I just got the autónomo permit and I'm starting my business. What do I pay for Social Security in my first year, and how do I pay income tax during the year?",
+      "sources": [
+        "tax-seg-social-tarifa-plana-autonomos",
+        "tax-seg-social-reta-cuota-reducida",
+        "tax-autonomos-pagos-fraccionados-130"
+      ],
+      "facts": [
+        "New autónomos can pay a reduced Social Security fee (tarifa plana) of €80 a month for the first 12 months; the source gives this for 2023-2025.",
+        "Income tax is paid in advance every quarter with modelo 130: 1-20 April, July and October, and 1-30 January.",
+        "Each modelo 130 payment is 20% of net income from the start of the year, minus earlier payments and withholdings."
+      ]
+    },
+    {
+      "id": "fu-nomad-taxes",
+      "group": "follow_up",
+      "history": [
+        {
+          "question": "What are the requirements for the digital nomad visa?",
+          "answer": "## English\nYou must be a non-EU adult who works remotely for a company located outside Spain, earn at least 200% of the minimum wage (SMI) a month, have health insurance and have no criminal record [1].\n\n## Español\nDebes ser mayor de edad y no ciudadano de la UE, trabajar a distancia para una empresa ubicada fuera de España, ganar al menos el 200 % del SMI al mes, tener seguro médico y carecer de antecedentes penales [1]."
+        }
+      ],
+      "question": "what about taxes?",
+      "sources": [
+        "tax-regimen-impatriados-beckham",
+        "tax-residencia-fiscal-persona-fisica",
+        "visa-uge-teletrabajadores-faqs"
+      ],
+      "facts": [
+        "You become a Spanish tax resident if you spend more than 183 days a year in Spain (or your main economic interests are here).",
+        "Employees with the telework visa can opt into the Beckham regime: 24% up to €600,000, 47% above, if not tax resident in Spain in the previous five years.",
+        "Social Security registration is compulsory: Régimen General for an employee, RETA for a self-employed nomad."
+      ]
+    },
+    {
+      "id": "fu-nomad-family-income",
+      "group": "follow_up",
+      "history": [
+        {
+          "question": "Can my family come with me on the digital nomad visa?",
+          "answer": "## English\nYes. Your spouse or partner, your children (minors, or adults who depend on you financially) and dependent parents can apply with you or later [1].\n\n## Español\nSí. Tu cónyuge o pareja, tus hijos (menores, o mayores que dependan económicamente de ti) y tus ascendientes a cargo pueden solicitarlo contigo o después [1]."
+        }
+      ],
+      "question": "how much more income do I need for them?",
+      "sources": [
+        "visa-uge-teletrabajadores-faqs"
+      ],
+      "facts": [
+        "The first family member adds 75% of the minimum wage (SMI) a month.",
+        "Each further family member adds 25% of the SMI."
+      ]
+    },
+    {
+      "id": "fu-autonomo-duration",
+      "group": "follow_up",
+      "history": [
+        {
+          "question": "What do I need for the self-employed (autónomo) residence and work permit?",
+          "answer": "## English\nYou must meet the legal requirements to open your activity, have the required qualification or experience, and show that your planned investment is sufficient [1].\n\n## Español\nDebes cumplir los requisitos legales para abrir tu actividad, tener la cualificación o experiencia exigida y acreditar que la inversión prevista es suficiente [1]."
+        }
+      ],
+      "question": "and how long is it valid?",
+      "sources": [
+        "visa-hoja-14-residencia-trabajo-cuenta-propia"
+      ],
+      "facts": [
+        "The first self-employed permit is valid for one year.",
+        "It is limited to one region (comunidad autónoma) and one sector of activity."
+      ]
+    },
+    {
+      "id": "fu-jobsearch-work",
+      "group": "follow_up",
+      "history": [
+        {
+          "question": "How long does the job search permit last after my studies in Spain?",
+          "answer": "## English\nIt lasts 24 months and cannot be extended [1].\n\n## Español\nDura veinticuatro meses y no se puede prorrogar [1]."
+        }
+      ],
+      "question": "can I work while I have it?",
+      "sources": [
+        "visa-hoja-20-busqueda-empleo"
+      ],
+      "facts": [
+        "No: you are not allowed to work while holding the job search permit; it is for looking for a job or starting a business project."
+      ]
+    },
+    {
       "id": "citizenship",
       "group": "not_covered",
       "question": "What are the requirements for Spanish citizenship by residence?",

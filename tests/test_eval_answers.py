@@ -6,7 +6,7 @@ from pathlib import Path
 
 from ask import ANSWERED, NOT_COVERED_BY_MODEL, NOT_COVERED_OUT_OF_SCOPE, AnswerResult
 from eval_answers import (
-    BASELINE_FILE, PASS_BAR, FactVerdict, check_pass_bar, Judgement, citations_ok, fact_score, grade, load_questions, regressions,
+    BASELINE_FILE, PASS_BAR, FactVerdict, check_pass_bar, correct_by_group, history_of, Judgement, citations_ok, fact_score, grade, load_questions, regressions,
     split_answer, summarize,
 )
 from langchain_core.documents import Document
@@ -145,7 +145,7 @@ def test_regressions_lists_questions_that_used_to_pass():
 def test_pass_bar():
     good = {"correct": 0.87, "grounded": 0.91, "said I don't know": 1.0, "wrongly refused": 0.0}
     assert check_pass_bar(good) == []
-    misses = check_pass_bar(good | {"correct": 0.70, "wrongly refused": 0.04})
+    misses = check_pass_bar(good | {"correct": 0.60, "wrongly refused": 0.04})
     assert [m.split()[0] for m in misses] == ["correct", "wrongly"]
     assert check_pass_bar({}) != []  # missing scores fail
 
@@ -154,3 +154,26 @@ def test_saved_baseline_clears_the_pass_bar():
     baseline = json.loads(BASELINE_FILE.read_text("utf-8"))
     assert check_pass_bar(baseline["summary"]) == [], "the saved baseline should pass PASS_BAR"
     assert set(PASS_BAR) <= baseline["summary"].keys()
+
+
+def test_follow_up_questions_carry_their_history():
+    follow_ups = [q for q in load_questions() if q["group"] == "follow_up"]
+    assert follow_ups
+    for q in follow_ups:
+        history = history_of(q)
+        assert history and all(a.startswith("## English") and "## Español" in a for _q, a in history), q["id"]
+    assert history_of({"question": "q"}) == []
+
+
+def test_question_set_has_the_harder_kinds():
+    groups = {q["group"] for q in load_questions() if q["answerable"]}
+    assert {"comparison", "visa_taxes", "follow_up"} <= groups
+
+
+def test_correct_by_group():
+    graded = [
+        grade(question(), result(), judgement("covered", "covered")),
+        grade(question(), result(status=NOT_COVERED_BY_MODEL), None),
+        grade(question(answerable=False), result(status=NOT_COVERED_OUT_OF_SCOPE), None),
+    ]
+    assert correct_by_group(graded) == {"taxes": (1, 2)}

@@ -342,6 +342,7 @@ def check_coverage(spanish_queries: list[str], results) -> str:
 # answer: the prompt tells the model never to open a real answer with what is missing.
 DECLINE_START = re.compile(
     r"\s*(I don['’]t know"
+    r"|I can(not|['’]t) (answer|calculate|tell|say|give|confirm)"
     r"|(The|These) (official )?(sources|pages)( (provided|given|here|shown|above))? (do not|don['’]t|does not|doesn['’]t) "
     r"(cover|include|contain|mention|say|give|answer))",
     re.IGNORECASE,

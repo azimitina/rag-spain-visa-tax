@@ -359,6 +359,7 @@ def test_model_said_dont_know():
     # Declining in other words counts too, but only at the start.
     assert model_said_dont_know("## English\nThe sources provided do not cover the rates of wealth tax.\n## Español\nNo.")
     assert model_said_dont_know("## English\nThese sources don’t include inheritance tax.\n## Español\nNo.")
+    assert model_said_dont_know("## English\nI can’t calculate your future pension from these sources.\n## Español\nNo.")
     assert not model_said_dont_know("## English\nYou pay 24% [1]. The sources don't cover 2027.\n## Español\nX")
 
 
