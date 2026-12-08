@@ -2,9 +2,9 @@
   "model": "gpt-5.4-mini",
   "judge": "gpt-5.4-mini",
   "summary": {
-    "facts": 0.7789855072463768,
-    "correct": 0.6956521739130435,
-    "grounded": 0.9130434782608695,
+    "facts": 0.9275362318840579,
+    "correct": 0.8695652173913043,
+    "grounded": 1.0,
     "cited": 1.0,
     "bilingual": 1.0,
     "page found": 1.0,
@@ -25,7 +25,7 @@
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "The answer correctly states the percentages, but it does not give the implied total for the spouse-plus-child case."
+      "comment": "ok"
     },
     {
       "id": "nomad-spanish-clients",
@@ -34,13 +34,13 @@
       "status": "answered",
       "passed": true,
       "page_found": true,
-      "fact_score": 0.8333333333333334,
+      "fact_score": 1.0,
       "contradicted": false,
       "grounded": true,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "Fact 3 is only partly covered because the answer does not state that the relationship with the foreign company used for the application must continue."
+      "comment": "ok"
     },
     {
       "id": "nomad-autonomo-contract",
@@ -62,15 +62,15 @@
       "group": "requirements",
       "answerable": true,
       "status": "answered",
-      "passed": false,
+      "passed": true,
       "page_found": true,
-      "fact_score": 0.5,
+      "fact_score": 1.0,
       "contradicted": false,
       "grounded": true,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "It gives the applicant amount correctly, but it does not state the non-lucrative visa amount for each family member."
+      "comment": "ok"
     },
     {
       "id": "blue-card-threshold",
@@ -92,6 +92,21 @@
       "group": "switching",
       "answerable": true,
       "status": "answered",
+      "passed": false,
+      "page_found": true,
+      "fact_score": 0.6666666666666666,
+      "contradicted": false,
+      "grounded": true,
+      "cited": true,
+      "bilingual": true,
+      "unsupported_claims": [],
+      "comment": "The answer is accurate, but it leaves out the 60-day-before-expiry condition for requesting the residence authorization from Spain."
+    },
+    {
+      "id": "nomad-switch",
+      "group": "switching",
+      "answerable": true,
+      "status": "answered",
       "passed": true,
       "page_found": true,
       "fact_score": 1.0,
@@ -103,34 +118,19 @@
       "comment": "ok"
     },
     {
-      "id": "nomad-switch",
+      "id": "student-to-employee",
       "group": "switching",
       "answerable": true,
       "status": "answered",
       "passed": true,
       "page_found": true,
-      "fact_score": 0.8333333333333334,
+      "fact_score": 1.0,
       "contradicted": false,
       "grounded": true,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "The answer gets the switching rules right, but it omits the condition that the teleworker-permit requirements must still be maintained."
-    },
-    {
-      "id": "student-to-employee",
-      "group": "switching",
-      "answerable": true,
-      "status": "answered",
-      "passed": false,
-      "page_found": true,
-      "fact_score": 0.6666666666666666,
-      "contradicted": false,
-      "grounded": true,
-      "cited": true,
-      "bilingual": true,
-      "unsupported_claims": [],
-      "comment": "It correctly covers the degree/certificate and contract requirements, but it omits the scholarship restriction."
+      "comment": "ok"
     },
     {
       "id": "job-search-permit",
@@ -167,30 +167,30 @@
       "group": "family",
       "answerable": true,
       "status": "answered",
-      "passed": false,
+      "passed": true,
       "page_found": true,
-      "fact_score": 0.16666666666666666,
+      "fact_score": 1.0,
       "contradicted": false,
       "grounded": true,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "It omits the specific eligible relatives and the rule that family members can work without restrictions."
+      "comment": "ok"
     },
     {
       "id": "family-reunification",
       "group": "family",
       "answerable": true,
       "status": "answered",
-      "passed": false,
+      "passed": true,
       "page_found": true,
-      "fact_score": 0.25,
+      "fact_score": 1.0,
       "contradicted": false,
       "grounded": true,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "It correctly mentions housing and health insurance, but it misses the specific 150% IPREM and +50% IPREM thresholds for family reunification."
+      "comment": "ok"
     },
     {
       "id": "employee-renewal",
@@ -199,13 +199,13 @@
       "status": "answered",
       "passed": false,
       "page_found": true,
-      "fact_score": 0.5,
+      "fact_score": 0.6666666666666666,
       "contradicted": false,
       "grounded": true,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "It covers the three-month/new-employer route and the criminal-record requirement, but it misses the nine-month alternative and the fee."
+      "comment": "Main issue: it leaves out the three-month-per-year condition on the new-contract route and the no-criminal-record requirement."
     },
     {
       "id": "tax-residence",
@@ -214,15 +214,13 @@
       "status": "answered",
       "passed": true,
       "page_found": true,
-      "fact_score": 0.75,
+      "fact_score": 1.0,
       "contradicted": false,
-      "grounded": false,
+      "grounded": true,
       "cited": true,
       "bilingual": true,
-      "unsupported_claims": [
-        "Temporary absences count when checking the 183-day period."
-      ],
-      "comment": "Fact 1 is missing the exception about proving tax residence elsewhere."
+      "unsupported_claims": [],
+      "comment": "ok"
     },
     {
       "id": "beckham-rates",
@@ -246,13 +244,13 @@
       "status": "answered",
       "passed": true,
       "page_found": true,
-      "fact_score": 0.75,
+      "fact_score": 1.0,
       "contradicted": false,
       "grounded": true,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "The answer gives the five-year rule and the filing procedure, but it omits the ‘since 2023’ qualifier from the first fact."
+      "comment": "ok"
     },
     {
       "id": "renta-deadline",
@@ -274,15 +272,15 @@
       "group": "taxes",
       "answerable": true,
       "status": "answered",
-      "passed": false,
+      "passed": true,
       "page_found": true,
-      "fact_score": 0.6666666666666666,
-      "contradicted": true,
+      "fact_score": 0.8333333333333334,
+      "contradicted": false,
       "grounded": true,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "The timing and form are right, but the answer gives the wrong calculation rule instead of the 20% direct-estimation formula."
+      "comment": "Fact 3 is incomplete because the answer gives the 20% formula but does not state the deduction for earlier instalments and withholdings."
     },
     {
       "id": "nonresident-rate",
@@ -291,15 +289,13 @@
       "status": "answered",
       "passed": false,
       "page_found": true,
-      "fact_score": 0.0,
+      "fact_score": 0.5,
       "contradicted": true,
-      "grounded": false,
+      "grounded": true,
       "cited": true,
       "bilingual": true,
-      "unsupported_claims": [
-        "the general rate is 19% for residents of the EU, Iceland and Norway, Liechtenstein, and the rest of taxpayers"
-      ],
-      "comment": "It reverses the main IRNR rates, stating 19% as the general rate instead of 24%."
+      "unsupported_claims": [],
+      "comment": "The main issue is that the answer states 19% as the general rate instead of 24% for the standard non-resident rate."
     },
     {
       "id": "vat-us-client",
@@ -323,13 +319,13 @@
       "status": "answered",
       "passed": true,
       "page_found": true,
-      "fact_score": 1.0,
+      "fact_score": 0.8333333333333334,
       "contradicted": false,
       "grounded": true,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "ok"
+      "comment": "It gives the correct amount and durations, but it does not explicitly state the 2023–2025 period in the main answer."
     },
     {
       "id": "reta-2026",
@@ -338,13 +334,13 @@
       "status": "answered",
       "passed": true,
       "page_found": true,
-      "fact_score": 1.0,
+      "fact_score": 0.8333333333333334,
       "contradicted": false,
       "grounded": true,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "ok"
+      "comment": "Mostly correct, but it does not clearly state that every income band has both a minimum and a maximum base."
     },
     {
       "id": "employee-social-security",
@@ -380,7 +376,7 @@
       "id": "inheritance-tax",
       "group": "not_covered",
       "answerable": false,
-      "status": "model",
+      "status": "weak_match",
       "passed": true,
       "page_found": null,
       "fact_score": null,
@@ -455,7 +451,7 @@
       "id": "state-pension",
       "group": "not_covered",
       "answerable": false,
-      "status": "model",
+      "status": "weak_match",
       "passed": true,
       "page_found": null,
       "fact_score": null,

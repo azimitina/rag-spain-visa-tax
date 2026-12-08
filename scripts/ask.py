@@ -31,7 +31,7 @@ Run it from the project folder (needs OPENAI_API_KEY in .env and the Chroma DB):
     python scripts/ask.py "What are the requirements for the digital nomad visa?"
     python scripts/ask.py            # interactive: follow-ups work, "quit" to stop
 
-Cost: each question sends 10 to 36 chunks (about 3,000 to 10,000 tokens) to the chat model,
+Cost: each question sends 10 to 46 chunks (about 4,000 to 13,000 tokens) to the chat model,
 plus 2-3 short calls to rewrite the question: about $0.005 to $0.02 per question with the mini model.
 """
 
@@ -111,11 +111,19 @@ RRF_K = 60  # standard constant for Reciprocal Rank Fusion (see retrieve)
 # always gets a place (see retrieve).
 KEYWORD_WEIGHT = 0.5
 
-MAX_CHUNKS = 36  # about 10,000 tokens per question
+MAX_CHUNKS = 36  # about 10,000 tokens per question, before the next chunks (NEIGHBOUR_CHUNKS) are added
 
 EXTRA_PER_TAX_QUERY = 2  # extra chunks per "tax:" query, so one permit's taxes don't crowd out another's
 
 MAX_CHUNKS_PER_PAGE = 3  # stop one long page from filling every slot
+
+# After picking the chunks, also give the model the chunk that comes right after each of the
+# best NEIGHBOUR_CHUNKS ones on the same page (0 turns this off). Official pages often split a
+# list of requirements or routes over two chunks: search finds the start of the list, the
+# next chunk holds the rest. Measured with eval_answers.py (3 runs each): correct answers
+# 75% without, 80% with the next chunk of the best 5, 84% with the best 10, for about 60%
+# more text sent to the model (about 6 more chunks per question).
+NEIGHBOUR_CHUNKS = 10
 
 HISTORY_TURNS = 3  # how many earlier question/answer pairs to remember
 
@@ -432,7 +440,44 @@ def retrieve(question: str, spanish_queries: list[str], store, keyword_index=Non
             break
     # Number the sources best first, like before.
     chosen.sort(key=fused.get, reverse=True)
-    return [(docs[chunk_id], distances.get(chunk_id)) for chunk_id in chosen]
+    results = [(docs[chunk_id], distances.get(chunk_id)) for chunk_id in chosen]
+    return add_next_chunks(results, lambda chunk_id: get_chunk(chunk_id, store, keyword_index), NEIGHBOUR_CHUNKS)
+
+
+def next_chunk_id(chunk_id: str) -> str | None:
+    """"page#4" -> "page#5" (chunk ids are "<source_id>#<number>"), or None for another format."""
+    source_id, _, number = chunk_id.rpartition("#")
+    return f"{source_id}#{int(number) + 1}" if source_id and number.isdigit() else None
+
+
+def get_chunk(chunk_id: str, store, keyword_index) -> Document | None:
+    """Fetch one chunk by id: from the keyword index (in memory) if we have it, else from Chroma."""
+    if keyword_index is not None and hasattr(keyword_index, "get"):
+        return keyword_index.get(chunk_id)
+    if store is not None and hasattr(store, "get_by_ids"):
+        found = store.get_by_ids([chunk_id])
+        return found[0] if found else None
+    return None
+
+
+def add_next_chunks(results, get, how_many: int):
+    """Put the next chunk of the same page right after each of the first how_many results.
+
+    Like loading the next page of a list when the user scrolls to the end of the current one:
+    search found where the answer starts, this brings in where it continues. Added chunks
+    have no similarity score (distance None) and are skipped if search already picked them.
+    """
+    have = {doc.metadata["chunk_id"] for doc, _ in results}
+    expanded = []
+    for position, (doc, distance) in enumerate(results):
+        expanded.append((doc, distance))
+        next_id = next_chunk_id(doc.metadata["chunk_id"])
+        if position < how_many and next_id and next_id not in have:
+            neighbour = get(next_id)
+            if neighbour is not None:
+                expanded.append((neighbour, None))
+                have.add(next_id)
+    return expanded
 
 
 @dataclass

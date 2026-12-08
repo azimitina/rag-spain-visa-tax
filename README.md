@@ -52,7 +52,7 @@ The result is about 1,080 chunks (average about 810 characters). Each chunk gets
 1. **Understand the follow-up.** In chat mode, a short follow-up ("what about taxes?") is rewritten into a full question using the last few turns.
 2. **Translate into official Spanish.** The English question becomes a few Spanish search queries using the terms the government pages use (for example *digital nomad* → *teletrabajador de carácter internacional*, *switch* → *modificación*). A switch gets one query for the switch and one for the new visa's requirements. A tax question is turned into the tax situations that fit the visa (digital nomad → Beckham regime, tax residence, RETA), and those searches only look at the tax pages, because the tax pages are organised by situation and don't name visas.
 3. **Search two ways.** Every query searches by meaning (OpenAI embeddings in a local Chroma database) and by exact words (keyword search, good for terms like "modelo 130" or "RETA").
-4. **Merge and balance.** The two result lists are merged into one ranking (Reciprocal Rank Fusion, with keyword lists counting half as much as meaning lists), with at most 3 pieces from the same page so one long page can't crowd out the rest.
+4. **Merge and balance.** The two result lists are merged into one ranking (Reciprocal Rank Fusion, with keyword lists counting half as much as meaning lists), with at most 3 pieces from the same page so one long page can't crowd out the rest. Then, for each of the 10 best pieces, the piece that follows it on the same page is added too: official pages often split a list of requirements over two pieces, and search tends to find only the first.
 5. **Know when to say "I don't know".** The app answers "I don't know" instead of guessing when the question isn't about Spanish visas, permits, taxes or Social Security, or when even the closest official page is a weak match (similarity below 0.55). Both checks run before the answer is written, so they cost nothing extra. The web app marks these answers with a "No answer · Sin respuesta" stamp.
 6. **Answer.** The chat model answers only from those pieces, in English and Spanish, citing each one as [1], [2]… and listing the official pages at the end. If the sources cover only part of the question, it says what is missing; if they don't cover it at all, it starts with "I don't know." An answer that opens with "The sources don't cover…" instead also counts as "I don't know", so the web app shows the same stamp.
 
@@ -97,30 +97,32 @@ Finding the right page is not enough: the answer also has to say the right thing
 
 | Score | Baseline | What it means |
 |---|---|---|
-| Facts found | 78% | Share of the expected facts in the answers (partly counts half) |
-| Correct answers | 70% (16 of 23) | At least 75% of the facts and nothing contradicted |
-| Grounded | 91% | No claim the sources don't support |
+| Facts found | 93% | Share of the expected facts in the answers (partly counts half) |
+| Correct answers | 87% (20 of 23) | At least 75% of the facts and nothing contradicted |
+| Grounded | 100% | No claim the sources don't support |
 | Cited | 100% | Every answer cites [n] sources that exist |
 | Spanish matches English | 100% | |
-| Right page found by search | 100% | So the misses are in the answer step, or in which chunks of the page come back |
+| Right page found by search | 100% | |
 | Said "I don't know" when it should | 100% (12 of 12) | |
 | Said "I don't know" when it shouldn't | 0% | |
 
-The scores are saved in [`data/eval/answer_baseline.json`](data/eval/answer_baseline.json), and every run is compared with it, listing any question that passed before and fails now. A second run with no code change scored 80% facts and 70% correct, with two different questions flipping, so treat a change of a few points as noise.
+The scores are saved in [`data/eval/answer_baseline.json`](data/eval/answer_baseline.json), and every run is compared with it, listing any question that passed before and fails now. The same code scores a few points differently from run to run (one question out of 23 is 4 points), so the changes below were each measured over several runs.
 
 **Changes tried** (3 runs each, because answers vary run to run):
 
 | Change | Correct answers (avg) | Facts found (avg) | Kept? |
 |---|---|---|---|
 | 10 chunks, keyword weight 0.5, earlier answer prompt | 75% | 83% | |
-| **Current:** answer prompt asks for every listed requirement or route, keeps each figure with its case (modelo 130 vs 131, before vs after a date), and explains how flattened tables read | 75% | 86% | Yes: more facts, and "I don't know" right in all 3 runs (2 of 3 before) |
+| Answer prompt asks for every listed requirement or route, keeps each figure with its case (modelo 130 vs 131, before vs after a date), and explains how flattened tables read | 75% | 86% | Yes: more facts, and "I don't know" right in all 3 runs (2 of 3 before) |
+| **Current:** plus the next piece of the same page after each of the 10 best pieces | 85% (4 runs) | 91% | Yes: about 60% more text sent to the model per question |
+| Same, next piece after the 5 best only | 80% | 87% | No |
 | 20 chunks to the model | 74% | 84% | No: same score, about twice the tokens per simple question |
 | 20 chunks, 20 results per search | 65% (1 run) | 78% | No |
 | Keyword weight 1.0 (as much as meaning search) | 70% (2 runs) | 78% | No: also missed "I don't know" more often |
 
-20 chunks did fix the non-lucrative family amount (the missing chunk came back), but other answers got slightly worse, so overall nothing changed. `--top-k`, `--search-k` and `--keyword-weight` try a setting without editing `ask.py`.
+20 chunks did fix the non-lucrative family amount (the missing chunk came back), but other answers got slightly worse, so overall nothing changed. `--top-k`, `--search-k`, `--keyword-weight` and `--neighbours` try a setting without editing `ask.py`.
 
-The answers that still fail most often (the 20% rate in modelo 130 payments, the renewal routes for an employee permit, family reunification, switching from studies to work, the non-lucrative family amount) share one cause: search returns the right page, but not the chunk with the missing fact, which is usually the next chunk after one it did return. The non-resident rate for Liechtenstein fails because its table is hard to read once flattened.
+Most of the answers that failed before (the renewal routes for an employee permit, family reunification, switching from studies to work, the non-lucrative family amount) failed for one reason: search returned the right page but not the piece with the missing fact, usually the one right after a piece it did return. Adding that next piece fixed most of them. Still failing now and then: the non-resident rate for Liechtenstein (its table is hard to read once flattened) and the 20% rate in modelo 130 payments.
 
 ## Run it on your computer
 
