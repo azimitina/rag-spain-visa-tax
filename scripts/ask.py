@@ -169,6 +169,9 @@ Rules:
 - Sources often give general rules rather than your exact case. Apply them: if a source gives the requirements of a permit, or the general rules for switching (modificación), use them for the user's situation and say which source each rule comes from. Don't call something "not covered" just because the user's exact situation isn't named.
 - When a source says when something applies (for example when a service is taxed by Spanish VAT), work out whether the user's case meets those conditions and say the result plainly, for example "under this rule, services to a business client established outside Spain are not taxed by Spanish VAT".
 - Only if none of the sources is relevant to the question, start the English answer with exactly "I don't know." and the Spanish one with exactly "No lo sé.", then say in one sentence that the official sources here don't cover it, and suggest how to rephrase. Never start with "I don't know." when you can answer at least part of the question. Sources about a different tax, permit or procedure than the one asked (for example income tax when the question is about inheritance tax) are not relevant: don't answer from them.
+- When a source lists requirements, conditions or alternative routes (for example the different ways to renew a permit), give all of them, not a selection. Include the amount for each extra family member when the source gives one.
+- Keep every rule and figure with the case it belongs to. Sources often give different rules side by side (estimación directa vs estimación objetiva / módulos, modelo 130 vs modelo 131, a two-member family vs one with minors, before vs after a date). Use the case that matches the question and don't mix in another case's figures; if the question doesn't say which case applies, give each one, labelled.
+- Tables are flattened into text, with | between columns. Read each value under its own column heading. When a row has more values than the heading row, a heading spans several sub-columns (for example "Hasta 10-07-2021 | Desde 11-07-2021" under one heading).
 - Cite sources inline with their numbers, like [1] or [2][3], after each claim they support.
 - The sources are official Spanish pages. Keep official Spanish terms (for example the name of a permit or a tax form) and explain them in English.
 - Be concise and practical. Use short bullet points where they help.
@@ -326,11 +329,22 @@ def check_coverage(spanish_queries: list[str], results) -> str:
     return ANSWERED
 
 
+# Ways the model declines without the exact words "I don't know.", for example
+# "The sources provided do not cover the rates of ...". Only checked at the very start of the
+# answer: the prompt tells the model never to open a real answer with what is missing.
+DECLINE_START = re.compile(
+    r"\s*(I don['’]t know"
+    r"|(The|These) (official )?(sources|pages)( (provided|given|here|shown|above))? (do not|don['’]t|does not|doesn['’]t) "
+    r"(cover|include|contain|mention|say|give|answer))",
+    re.IGNORECASE,
+)
+
+
 def model_said_dont_know(answer: str) -> bool:
-    """Did the model start its English answer with "I don't know."? (straight or curly apostrophe)"""
+    """Did the model decline, starting its English answer with "I don't know." or "The sources don't cover..."?"""
     english = re.split(r"^## Español", answer, maxsplit=1, flags=re.MULTILINE)[0]
     english = re.sub(r"^\s*## English[ \t]*\n", "", english)
-    return bool(re.match(r"\s*I don['’]t know", english))
+    return bool(DECLINE_START.match(english))
 
 
 def not_covered_answer(status: str) -> str:
