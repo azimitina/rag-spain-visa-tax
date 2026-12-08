@@ -356,6 +356,10 @@ def test_model_said_dont_know():
     assert model_said_dont_know("## English\nI don't know. Not covered.\n\n## Español\nNo lo sé.")
     assert model_said_dont_know("## English\nI don’t know.\n## Español\nNo lo sé.")
     assert not model_said_dont_know("## English\nYou need X [1]. I don't know the fee.\n## Español\nX")
+    # Declining in other words counts too, but only at the start.
+    assert model_said_dont_know("## English\nThe sources provided do not cover the rates of wealth tax.\n## Español\nNo.")
+    assert model_said_dont_know("## English\nThese sources don’t include inheritance tax.\n## Español\nNo.")
+    assert not model_said_dont_know("## English\nYou pay 24% [1]. The sources don't cover 2027.\n## Español\nX")
 
 
 def test_answer_question_skips_the_answer_call_for_weak_matches():
