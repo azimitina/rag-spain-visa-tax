@@ -49,7 +49,11 @@ from build_vector_store import load_chunks
 from keyword_search import KeywordIndex
 from vector_store import BUILD_HELP, CHUNKS_FILE, explain_openai_error, get_vector_store, index_is_empty
 
-TOP_K = 10  # how many chunks to give the model per question
+# How many chunks to give the model per question. Measured with eval_answers.py (3 runs each):
+# 20 chunks scored the same as 10 (74% vs 75% correct answers, within run-to-run noise) for
+# about twice the tokens on simple questions, so we keep 10.
+TOP_K = 10
+SEARCH_K = 10  # how many results each single search (one query, meaning or keywords) returns before merging
 
 MAX_SPANISH_QUERIES = 6  # lines the model may write; a comparison needs one per permit, plus permit rules
 MAX_SEARCHES = 16  # after "taxes: <permit>" lines are expanded into their tax searches
@@ -100,7 +104,9 @@ RRF_K = 60  # standard constant for Reciprocal Rank Fusion (see retrieve)
 
 # How much a keyword (BM25) ranking counts in the merge, next to 1.0 for a vector ranking.
 # Tuned with eval_retrieval.py: at 1.0 exact-word matches pushed the right page off #1 more
-# often (hit@1 73% vs 77% for 0.5, same rewrites); 0.3 to 0.6 all scored the same.
+# often (hit@1 73% vs 77% for 0.5, same rewrites); 0.3 to 0.6 all scored the same. Checked again on
+# full answers with eval_answers.py: 1.0 scored 70% correct answers on average vs 75% for 0.5, and
+# missed "I don't know" more often.
 # Keyword search still adds pages vector search misses, and each query's best keyword hit
 # always gets a place (see retrieve).
 KEYWORD_WEIGHT = 0.5
@@ -380,7 +386,7 @@ def retrieve(question: str, spanish_queries: list[str], store, keyword_index=Non
             query = query[len(TAX_PREFIX):].strip()
         # Chroma's filter is like a WHERE clause on the chunk's metadata.
         where = {"filter": {"area": "tax"}} if tax_only else {}
-        vector_results = store.similarity_search_with_score(query, k=TOP_K, **where) if store is not None else []
+        vector_results = store.similarity_search_with_score(query, k=SEARCH_K, **where) if store is not None else []
         for doc, distance in vector_results:
             chunk_id = doc.metadata["chunk_id"]
             distances[chunk_id] = min(distance, distances.get(chunk_id, distance))
@@ -388,9 +394,9 @@ def retrieve(question: str, spanish_queries: list[str], store, keyword_index=Non
         if is_spanish and vector_results:
             reserved.append(vector_results[0][0].metadata["chunk_id"])
         if keyword_index is not None:
-            hits = keyword_index.search(query, k=None if tax_only else TOP_K)
+            hits = keyword_index.search(query, k=None if tax_only else SEARCH_K)
             if tax_only:
-                hits = [doc for doc in hits if doc.metadata.get("area") == "tax"][:TOP_K]
+                hits = [doc for doc in hits if doc.metadata.get("area") == "tax"][:SEARCH_K]
             add(hits, KEYWORD_WEIGHT)
             if is_spanish and hits:
                 reserved.append(hits[0].metadata["chunk_id"])  # the best exact-word match too
