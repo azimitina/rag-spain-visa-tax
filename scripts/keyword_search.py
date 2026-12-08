@@ -42,6 +42,7 @@ class KeywordIndex:
 
     def __init__(self, documents: list[Document], k1: float = 1.5, b: float = 0.75):
         self.documents = documents
+        self.by_id = {doc.metadata.get("chunk_id"): doc for doc in documents}  # for get()
         self.k1, self.b = k1, b  # standard BM25 settings
         self.doc_words = [Counter(tokenize(doc.page_content)) for doc in documents]
         self.doc_lengths = [sum(words.values()) for words in self.doc_words]
@@ -50,6 +51,10 @@ class KeywordIndex:
         doc_freq = Counter(word for words in self.doc_words for word in words)
         n = len(documents)
         self.idf = {word: math.log(1 + (n - df + 0.5) / (df + 0.5)) for word, df in doc_freq.items()}
+
+    def get(self, chunk_id: str) -> Document | None:
+        """One chunk by its id, or None. Like a Map lookup, no searching."""
+        return self.by_id.get(chunk_id)
 
     def score(self, query_words: list[str], i: int) -> float:
         words, length = self.doc_words[i], self.doc_lengths[i]

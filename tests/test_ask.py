@@ -374,3 +374,27 @@ def test_retrieve_without_a_store_is_keyword_only():
     kw = make_doc("kw", "modelo-149")
     results = retrieve("english", ["spanish"], None, FakeKeywordIndex({"spanish": [kw]}))
     assert results == [(kw, None)]
+
+
+def test_next_chunk_id():
+    from ask import next_chunk_id
+    assert next_chunk_id("visa-hoja-13#4") == "visa-hoja-13#5"
+    assert next_chunk_id("a") is None  # not a "<source>#<n>" id
+
+
+def test_add_next_chunks_puts_the_neighbour_after_its_chunk():
+    from ask import add_next_chunks
+    chunks = {c: make_doc(c) for c in ["p#1", "p#2", "q#7", "q#8", "r#3"]}
+    results = [(chunks["p#1"], 0.2), (chunks["q#7"], 0.3), (chunks["r#3"], 0.4)]
+    expanded = add_next_chunks(results, chunks.get, how_many=2)
+    assert [d.metadata["chunk_id"] for d, _ in expanded] == ["p#1", "p#2", "q#7", "q#8", "r#3"]
+    assert expanded[1][1] is None  # an added chunk has no similarity score
+
+
+def test_add_next_chunks_skips_chunks_already_picked_or_missing():
+    from ask import add_next_chunks
+    chunks = {c: make_doc(c) for c in ["p#1", "p#2"]}
+    results = [(chunks["p#1"], 0.2), (chunks["p#2"], 0.3)]
+    expanded = add_next_chunks(results, chunks.get, how_many=5)  # p#3 doesn't exist
+    assert [d.metadata["chunk_id"] for d, _ in expanded] == ["p#1", "p#2"]
+    assert add_next_chunks(results, chunks.get, how_many=0) == results

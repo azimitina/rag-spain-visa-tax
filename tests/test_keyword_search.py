@@ -42,3 +42,10 @@ def test_no_match_returns_nothing():
 def test_k_limits_results():
     index = KeywordIndex([doc(str(i), "renta renta") for i in range(10)])
     assert len(index.search("renta", k=3)) == 3
+
+
+def test_get_returns_a_chunk_by_id():
+    doc = Document(page_content="modelo 130", metadata={"chunk_id": "tax#3"})
+    index = KeywordIndex([doc])
+    assert index.get("tax#3") is doc
+    assert index.get("tax#4") is None
