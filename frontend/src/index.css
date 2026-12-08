@@ -1,21 +1,21 @@
 /*
-  Visual idea: a Spanish administrative form. Cool form-paper ground, ink-blue text,
-  the green of official form panels for actions, and rubber-stamp violet for the
-  citations that tie each claim to its official page. The answer is laid out like a
-  bilingual official text: English and Spanish side by side, divided by a rule.
+  Visual idea: a Spanish administrative form. Cool form-paper ground and ink-blue text,
+  with ONE accent: the deep green of official form panels. It marks everything you can
+  act on or follow (the Ask button, example questions, citations, source links, focus).
+  Two status colours sit outside that system and mean one thing each: ochre for
+  "not covered" and red for errors. Everything else is ink at two strengths.
 */
 
 :root {
   --paper: #eef1ec;
-  --sheet: #f9fbf7;
-  --ink: #1b2733;
-  --ink-soft: #4b5864;
-  --form: #2e6a50;
-  --form-ink: #f4f8f3;
-  --form-tint: #dfe9e1;
-  --stamp: #5a3e9e;
-  --stamp-tint: #e9e3f6;
-  --rule: #cdd6ce;
+  --sheet: #fbfcfa;
+  --ink: #17222c;
+  --ink-soft: #3d4a55;
+  --accent: #1f6b4b;
+  --accent-strong: #154f37;
+  --accent-ink: #ffffff;
+  --accent-tint: #dcebe2;
+  --rule: #c6d0c8;
   --danger: #a3322a;
   --notice: #8a5300;
 
@@ -40,14 +40,13 @@
   :root {
     --paper: #12191e;
     --sheet: #182128;
-    --ink: #e3e9e2;
-    --ink-soft: #a5b1ab;
-    --form: #74c29b;
-    --form-ink: #0e1a14;
-    --form-tint: #1f2f28;
-    --stamp: #b9a6f2;
-    --stamp-tint: #2a2440;
-    --rule: #2d3a40;
+    --ink: #e6ece5;
+    --ink-soft: #b4c0ba;
+    --accent: #7dcca4;
+    --accent-strong: #9adbb8;
+    --accent-ink: #0b1711;
+    --accent-tint: #1d3329;
+    --rule: #33424a;
     --danger: #f0938a;
     --notice: #e8b664;
   }
@@ -72,7 +71,7 @@ textarea {
 }
 
 :focus-visible {
-  outline: 3px solid var(--stamp);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -127,8 +126,8 @@ textarea {
   width: 1.4rem;
   height: 1.4rem;
   border-radius: 50%;
-  border: 2px solid var(--form);
-  box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 10px var(--form);
+  border: 2px solid var(--accent);
+  box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 10px var(--accent);
 }
 
 .toggle {
@@ -167,7 +166,7 @@ textarea {
   color: var(--paper);
 }
 .toggle__option input:focus-visible + span {
-  outline: 3px solid var(--stamp);
+  outline: 3px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -187,15 +186,22 @@ textarea {
 }
 
 .button--primary {
-  background: var(--form);
-  color: var(--form-ink);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 .button--primary:hover:not(:disabled) {
-  filter: brightness(1.08);
+  background: var(--accent-strong);
 }
 .button--primary:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
+  cursor: progress;
+  opacity: 0.7;
+}
+.button__arrow {
+  margin-left: 0.4rem;
+  transition: transform 0.15s ease;
+}
+.button--primary:hover:not(:disabled) .button__arrow {
+  transform: translateX(2px);
 }
 
 .button--quiet {
@@ -242,14 +248,15 @@ textarea {
   font-size: 0.62em;
   line-height: 1.15;
   letter-spacing: -0.01em;
-  color: var(--stamp);
+  color: var(--accent);
 }
 
 .intro__lede {
   max-width: 40rem;
   margin: 0 0 2rem;
-  font-size: 1.125rem;
-  color: var(--ink-soft);
+  font-size: 1.1875rem;
+  line-height: 1.55;
+  color: var(--ink);
   text-wrap: pretty;
 }
 
@@ -258,40 +265,59 @@ textarea {
 }
 .examples__title {
   margin: 0 0 0.75rem;
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: 0.875rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
 }
 .examples__list {
   display: grid;
-  gap: 0.25rem;
+  gap: 0.5rem;
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--rule);
-}
-.examples__list li {
-  border-bottom: 1px solid var(--rule);
 }
 .example {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
   width: 100%;
-  padding: 0.8rem 0.25rem;
-  border: 0;
-  background: none;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-field);
+  background: var(--sheet);
   text-align: left;
   font-family: var(--serif);
   font-size: 1.0625rem;
+  line-height: 1.4;
   cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.example__arrow {
+  flex: none;
+  font-family: var(--sans);
+  color: var(--accent);
+  transition: transform 0.15s ease;
 }
 .example:hover {
-  color: var(--form);
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+.example:hover .example__arrow {
+  transform: translateX(3px);
+}
+.example:disabled {
+  cursor: progress;
+  opacity: 0.6;
 }
 
 .disclaimer {
   margin-top: 2.5rem;
   padding: 1rem 1.25rem;
-  border-left: 4px solid var(--stamp);
-  background: var(--stamp-tint);
+  border-left: 4px solid var(--notice);
+  background: color-mix(in srgb, var(--notice) 10%, var(--sheet));
   border-radius: 0 8px 8px 0;
   max-width: 44rem;
 }
@@ -302,14 +328,19 @@ textarea {
 
 .footer {
   max-width: var(--page);
-  margin: 0 auto;
-  padding: 2rem clamp(1rem, 4vw, 2.5rem) 3rem;
-  font-size: 0.875rem;
+  margin: 2rem auto 0;
+  padding: 1.75rem clamp(1rem, 4vw, 2.5rem) 3rem;
+  border-top: 1px solid var(--rule);
+  font-size: 0.9375rem;
   color: var(--ink-soft);
 }
 .footer p {
   max-width: 44rem;
-  margin: 0;
+  margin: 0 0 0.4rem;
+}
+.footer strong {
+  color: var(--ink);
+  font-weight: 650;
 }
 
 /* ---------- composer ---------- */
@@ -321,11 +352,13 @@ textarea {
   gap: 0.5rem;
   padding: 0.5rem 0.5rem 0.5rem 1.1rem;
   background: var(--sheet);
-  border: 1.5px solid var(--ink);
+  border: 2px solid var(--ink);
   border-radius: 18px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 6px 20px -8px rgb(0 0 0 / 0.18);
 }
 .composer:focus-within {
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--stamp) 35%, transparent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
 .composer textarea {
@@ -346,7 +379,7 @@ textarea {
 }
 .composer textarea::placeholder {
   color: var(--ink-soft);
-  opacity: 0.85;
+  opacity: 1;
 }
 
 .composer__count {
@@ -449,7 +482,7 @@ textarea {
 .pending__bar {
   height: 3px;
   border-radius: 3px;
-  background: linear-gradient(90deg, transparent, var(--stamp), transparent) 0 0 / 40% 100% no-repeat, var(--rule);
+  background: linear-gradient(90deg, transparent, var(--accent), transparent) 0 0 / 40% 100% no-repeat, var(--rule);
   animation: scan 1.6s ease-in-out infinite;
 }
 @keyframes scan {
@@ -484,8 +517,8 @@ textarea {
   letter-spacing: 0.01em;
 }
 .sheet__col--es .sheet__lang {
-  border-color: var(--form);
-  color: var(--form);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 @media (min-width: 60rem) {
@@ -547,7 +580,7 @@ textarea {
   font-weight: 650;
 }
 .prose a:not(.cite) {
-  color: var(--form);
+  color: var(--accent);
 }
 .prose code {
   font-size: 0.9em;
@@ -575,14 +608,14 @@ textarea {
   vertical-align: top;
 }
 .prose th {
-  background: var(--form-tint);
+  background: var(--accent-tint);
   font-weight: 650;
 }
 .prose tr:last-child td {
   border-bottom: 0;
 }
 
-/* Citation marks: small violet "stamps" that jump to the official page below. */
+/* Citation marks: small green "stamps" that jump to the official page below. */
 .cite,
 .source__number {
   display: inline-grid;
@@ -590,14 +623,14 @@ textarea {
   min-width: 1.35em;
   height: 1.35em;
   padding: 0 0.3em;
-  border: 1.5px solid var(--stamp);
+  border: 1.5px solid var(--accent);
   border-radius: 999px;
   font-family: var(--sans);
   font-size: 0.72em;
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  color: var(--stamp);
+  color: var(--accent);
   text-decoration: none;
   vertical-align: 0.15em;
 }
@@ -605,7 +638,7 @@ textarea {
   margin: 0 0.1em;
 }
 .cite:hover {
-  background: var(--stamp);
+  background: var(--accent);
   color: var(--sheet);
 }
 .cite--missing {
@@ -652,8 +685,8 @@ textarea {
 @keyframes flag {
   0%,
   40% {
-    background: var(--stamp-tint);
-    box-shadow: inset 3px 0 0 var(--stamp);
+    background: var(--accent-tint);
+    box-shadow: inset 3px 0 0 var(--accent);
   }
   100% {
     background: transparent;
@@ -692,7 +725,7 @@ textarea {
 }
 .source__host {
   font-size: 0.8125rem;
-  color: var(--form);
+  color: var(--accent);
 }
 
 .sources__more {
@@ -775,11 +808,11 @@ textarea {
   }
   .pending__bar {
     animation: none;
-    background: var(--stamp);
+    background: var(--accent);
     opacity: 0.4;
   }
   .source:target {
     animation: none;
-    background: var(--stamp-tint);
+    background: var(--accent-tint);
   }
 }

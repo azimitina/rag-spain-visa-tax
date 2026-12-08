@@ -120,12 +120,15 @@ export default function App() {
             </p>
             <Composer onAsk={ask} busy={busy} followUp={false} />
             <div className="examples">
-              <h2 className="examples__title">Try one of these</h2>
+              <h2 className="examples__title">Or start with a common question</h2>
               <ul className="examples__list">
                 {EXAMPLES.map((q) => (
                   <li key={q}>
-                    <button type="button" className="example" onClick={() => ask(q)}>
-                      {q}
+                    <button type="button" className="example" onClick={() => ask(q)} disabled={busy}>
+                      <span>{q}</span>
+                      <span className="example__arrow" aria-hidden="true">
+                        →
+                      </span>
                     </button>
                   </li>
                 ))}
@@ -156,9 +159,10 @@ export default function App() {
       {!started && (
         <footer className="footer">
           <p>
-            Sources: Ministerio de Inclusión, Agencia Tributaria, Seguridad Social, Unidad de Grandes Empresas and the BOE.
-            This site is not affiliated with the Spanish government.
+            <strong>Sources:</strong> Ministerio de Inclusión, Agencia Tributaria, Seguridad Social, Unidad de Grandes
+            Empresas and the BOE.
           </p>
+          <p>An independent project, not affiliated with the Spanish government.</p>
         </footer>
       )}
     </div>

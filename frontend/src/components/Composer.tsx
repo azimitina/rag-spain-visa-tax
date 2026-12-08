@@ -21,11 +21,11 @@ export function Composer({ onAsk, busy, followUp }: Props) {
   }, [text])
 
   const trimmed = text.trim()
-  const canSend = trimmed.length > 0 && !busy
-
   function submit(event?: FormEvent) {
     event?.preventDefault()
-    if (!canSend) return
+    if (busy) return
+    // An empty box: the button stays solid (it never looks broken); it just puts you in the box.
+    if (!trimmed) return ref.current?.focus()
     onAsk(trimmed)
     setText('')
   }
@@ -55,8 +55,17 @@ export function Composer({ onAsk, busy, followUp }: Props) {
         placeholder={followUp ? 'Ask a follow-up question' : 'For example: can my family join me on a digital nomad visa?'}
         aria-describedby={left < 150 ? 'question-count' : undefined}
       />
-      <button type="submit" className="button button--primary" disabled={!canSend}>
-        {busy ? 'Answering…' : 'Ask'}
+      <button type="submit" className="button button--primary" disabled={busy}>
+        {busy ? (
+          'Answering…'
+        ) : (
+          <>
+            Ask
+            <span className="button__arrow" aria-hidden="true">
+              →
+            </span>
+          </>
+        )}
       </button>
       {left < 150 && (
         <p id="question-count" className="composer__count" aria-live="polite">
