@@ -20,20 +20,6 @@ It is a chat, so follow-up questions work: ask about a switch, then just type "w
 
 > Not legal or tax advice. Always check the official page linked in each answer.
 
-## Screenshots
-
-**A real question:** the answer in English and Spanish side by side, with numbered citations and the official pages behind them.
-
-![Answer about the Beckham regime tax rates, in English and Spanish, with cited official pages](docs/screenshots/answer-beckham.jpg)
-
-**An off-topic question:** the app says "I don't know" instead of guessing, without searching or calling the answer model.
-
-![A paella recipe question answered with a "No answer · Sin respuesta" stamp](docs/screenshots/no-answer-off-topic.jpg)
-
-**A Spain question the official pages don't cover:** the pages it searched are listed, but none answers the question, so it says "I don't know".
-
-![A question about Spanish nationality answered with a "No answer · Sin respuesta" stamp and the pages that were searched](docs/screenshots/no-answer-not-covered.jpg)
-
 ## How the pages are chunked
 
 Before search, every page is cut into small pieces ("chunks") so the model gets just the relevant paragraphs, not whole 40-page PDFs.
