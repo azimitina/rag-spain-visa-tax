@@ -14,6 +14,9 @@ what "equivalent" means.
 The questions live in data/eval/answer_questions.json:
   answerable   each lists 1-4 facts a good answer must contain, written from the official
                page. The judge marks each fact covered, partly, missing or contradicted.
+               Besides one-topic questions there are harder ones: comparisons of permits,
+               taxes for a given visa, and follow-ups ("what about taxes?") that come with
+               the earlier turns of the conversation in "history".
   unanswerable on-topic questions the pages don't cover (inheritance tax, citizenship...)
                and off-topic ones (a paella recipe). The app must say "I don't know".
                This is checked from the answer's status, no judge needed.
@@ -161,10 +164,13 @@ def fact_score(verdicts: list[str]) -> float:
     return sum(FACT_POINTS[v] for v in verdicts) / len(verdicts) if verdicts else 0.0
 
 
-def judge_answer(judge, question: dict, results, answer: str) -> Judgement:
+def judge_answer(judge, question: dict, results, answer: str, standalone: str | None = None) -> Judgement:
     facts = "\n".join(f"{i}. {fact}" for i, fact in enumerate(question["facts"], start=1))
+    asked = question["question"]
+    if standalone and standalone != asked:  # a follow-up: show what it was understood as
+        asked += f"\n(a follow-up in a conversation, understood as: {standalone})"
     message = (
-        f"Question: {question['question']}\n\n"
+        f"Question: {asked}\n\n"
         f"Expected facts:\n{facts}\n\n"
         f"Numbered sources the assistant was given:\n\n{build_context(results)}\n\n"
         f"Assistant's answer:\n\n{answer}"
@@ -223,14 +229,24 @@ def summarize(graded: list[Graded]) -> dict[str, float | None]:
     }
 
 
+def correct_by_group(graded: list[Graded]) -> dict[str, tuple[int, int]]:
+    """(passed, total) per group of answerable questions, in question order."""
+    groups: dict[str, list[bool]] = {}
+    for g in graded:
+        if g.answerable:
+            groups.setdefault(g.group, []).append(g.passed)
+    return {group: (sum(results), len(results)) for group, results in groups.items()}
+
+
 LOWER_IS_BETTER = {"wrongly refused"}
 
 # The bar a full run must clear, or the script exits with an error, like a test suite going red.
-# Set from 5 runs of the current app (correct 83-87%, grounded 91-100%, "I don't know" always
-# right) with a little room for run-to-run noise: one question is about 4 points.
+# It is a regression bar, not a target: it should only go red when something really got worse,
+# not because of run-to-run noise (one question is about 3 points). Set from 4 runs with the
+# 35 answerable questions (correct 74-86%, grounded 91-94%, "I don't know" always right).
 PASS_BAR = {
-    "correct": 0.80,            # at least 80% fully correct answers (19 of 23)
-    "grounded": 0.85,           # at most 3 answers with an unsupported claim
+    "correct": 0.70,            # at least 70% fully correct answers (25 of 35)
+    "grounded": 0.85,           # at most 5 answers with an unsupported claim
     "said I don't know": 1.0,   # every unanswerable question refused
     "wrongly refused": 0.0,     # no real question refused
 }
@@ -292,16 +308,24 @@ def print_report(graded: list[Graded], summary: dict, baseline: dict | None) -> 
         print(f"{name:<20} {fmt(value):>5} {fmt(before):>9} {change:>7}")
     n_answerable = sum(g.answerable for g in graded)
     print(f"({n_answerable} answerable and {len(graded) - n_answerable} unanswerable questions)")
+    print("\nCorrect answers by kind of question")
+    for group, (passed, total) in correct_by_group(graded).items():
+        print(f"  {group:<14} {passed:>2}/{total:<2} {passed / total:>5.0%}")
     if baseline:
         worse = regressions(graded, baseline)
         print(f"\nPassed in the baseline, failing now: {', '.join(worse) if worse else 'none'}")
 
 
+def history_of(question: dict) -> list[tuple[str, str]]:
+    """Earlier turns of the conversation, for a follow-up question ("what about taxes?")."""
+    return [(turn["question"], turn["answer"]) for turn in question.get("history", [])]
+
+
 def run_one(question: dict, store, llm, judge, keyword_index) -> Graded:
-    result = answer_question(question["question"], store, llm, keyword_index=keyword_index)
+    result = answer_question(question["question"], store, llm, history_of(question), keyword_index)
     judgement = None
     if question["answerable"] and result.status == ANSWERED:
-        judgement = judge_answer(judge, question, result.results, result.answer)
+        judgement = judge_answer(judge, question, result.results, result.answer, result.standalone)
     return grade(question, result, judgement)
 
 
