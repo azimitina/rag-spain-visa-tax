@@ -6,8 +6,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Spain visa &amp; tax questions</title>
     <meta name="description" content="Ask about Spanish visas, residence permits and taxes in English. Answers in English and Spanish from official government pages, with sources." />
-    <meta name="theme-color" content="#eef1ec" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#12191e" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)" />
+    <script>
+      // Apply a saved light/dark choice before the first paint, so the page doesn't flash.
+      try {
+        const theme = localStorage.getItem('theme')
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
