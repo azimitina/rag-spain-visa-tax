@@ -1,0 +1,381 @@
+{
+  "about": "Questions for scripts/eval_answers.py. Each answerable question lists the facts a good answer must contain, written from the official page in 'sources'. Unanswerable questions must get \"I don't know\". Keep this set sealed: don't tweak prompts to pass one question, or the score stops telling you how the app does on new questions.",
+  "questions": [
+    {
+      "id": "nomad-income",
+      "group": "requirements",
+      "question": "How much income do I need for the digital nomad visa, and how much more if my spouse and child come too?",
+      "sources": [
+        "visa-uge-teletrabajadores-faqs"
+      ],
+      "facts": [
+        "The holder needs monthly income from work of 200% of the Spanish minimum wage (SMI, salario mínimo interprofesional).",
+        "For a two-person family unit (holder plus the joining family member) at least 75% of the SMI is added.",
+        "Each further family member (here the child) adds 25% of the SMI."
+      ]
+    },
+    {
+      "id": "nomad-spanish-clients",
+      "group": "requirements",
+      "question": "As a self-employed digital nomad, can I also work for Spanish clients?",
+      "sources": [
+        "visa-uge-teletrabajadores-faqs"
+      ],
+      "facts": [
+        "Yes, a self-employed (professional relationship) digital nomad may work for companies in Spain.",
+        "Work for Spanish companies may be at most 20% of their total professional activity.",
+        "The work for Spanish companies must be a professional relationship, never an employment one, and the relationship with the foreign company used for the application must continue."
+      ]
+    },
+    {
+      "id": "nomad-autonomo-contract",
+      "group": "requirements",
+      "question": "Can a freelancer (autónomo) qualify as an international teleworker for the digital nomad permit?",
+      "sources": [
+        "visa-uge-teletrabajadores-faqs"
+      ],
+      "facts": [
+        "Yes, a self-employed person can qualify as an international teleworker.",
+        "They must prove a professional relationship through a commercial contract (contrato mercantil) with the foreign company they work for.",
+        "That relationship must have lasted at least three months."
+      ]
+    },
+    {
+      "id": "nonlucrative-money",
+      "group": "requirements",
+      "question": "How much money do I need for the non-lucrative residence visa, for me and for each family member?",
+      "sources": [
+        "visa-hoja-06-no-lucrativa"
+      ],
+      "facts": [
+        "The applicant needs 400% of the IPREM per month for their own support.",
+        "Each family member needs an extra 100% of the IPREM per month."
+      ]
+    },
+    {
+      "id": "blue-card-threshold",
+      "group": "requirements",
+      "question": "What is the minimum salary for the EU Blue Card in 2026?",
+      "sources": [
+        "visa-uge-umbral-salarial-tarjeta-azul"
+      ],
+      "facts": [
+        "The general salary threshold is €41,356.36 a year.",
+        "There is a reduced threshold of €33,085.09 a year."
+      ]
+    },
+    {
+      "id": "nomad-apply-from-abroad",
+      "group": "switching",
+      "question": "Can I apply for the digital nomad residence permit from my home country, or do I need a visa first?",
+      "sources": [
+        "visa-uge-teletrabajadores-faqs"
+      ],
+      "facts": [
+        "From abroad you apply at the Spanish consulate for an international teleworker visa, not for the residence authorization.",
+        "The visa allows living and working in Spain for one year.",
+        "The residence authorization can be requested from Spain once there are 60 days or fewer left on the visa, while it is still valid."
+      ]
+    },
+    {
+      "id": "nomad-switch",
+      "group": "switching",
+      "question": "Once I have the digital nomad permit, can I switch to another kind of permit?",
+      "sources": [
+        "visa-uge-teletrabajadores-faqs"
+      ],
+      "facts": [
+        "Yes, as long as the requirements of the teleworker permit are still met.",
+        "A switch to another Ley 14/2013 authorization can be requested at any time if the requirements of the new authorization are met.",
+        "A switch to a general-regime (Régimen general) authorization follows Title XI of Royal Decree 1155/2024 (modificación)."
+      ]
+    },
+    {
+      "id": "student-to-employee",
+      "group": "switching",
+      "question": "I'm studying in Spain on a student stay. What do I need to switch to an employee work permit?",
+      "sources": [
+        "visa-hoja-58-modificacion-desde-estudios"
+      ],
+      "facts": [
+        "You must have obtained the degree or certificate for the studies or training completed.",
+        "You must not have been on a scholarship from a development cooperation or humanitarian programme (Spanish or from your home country).",
+        "You need a work contract signed by employer and worker that guarantees continuous work during the permit's validity."
+      ]
+    },
+    {
+      "id": "job-search-permit",
+      "group": "switching",
+      "question": "After finishing my degree in Spain, how long can I stay to look for a job, and can I work during that time?",
+      "sources": [
+        "visa-hoja-20-busqueda-empleo"
+      ],
+      "facts": [
+        "The job search (or business project) permit lasts 24 months and cannot be extended.",
+        "You are not allowed to work while holding this permit."
+      ]
+    },
+    {
+      "id": "long-term-residence",
+      "group": "switching",
+      "question": "How long do I need to live in Spain to get long-term residence, and can I travel during that time?",
+      "sources": [
+        "visa-hoja-49-larga-duracion"
+      ],
+      "facts": [
+        "You need five years of legal and continuous residence in Spain before applying.",
+        "Absences of up to six months in a row are allowed, as long as they add up to no more than ten months in the five years.",
+        "For work reasons, absences may add up to eighteen months in the five years."
+      ]
+    },
+    {
+      "id": "nomad-family-work",
+      "group": "family",
+      "question": "Which family members can come with me on the digital nomad permit, and can they work in Spain?",
+      "sources": [
+        "visa-uge-teletrabajadores-faqs"
+      ],
+      "facts": [
+        "The spouse or unmarried partner, minor children, adult children who depend financially on the holder, and dependent parents can apply.",
+        "They can apply together with the holder or later.",
+        "Family members may live and work without restrictions, as employees or self-employed (additional provision 4 of Ley 14/2013)."
+      ]
+    },
+    {
+      "id": "family-reunification",
+      "group": "family",
+      "question": "When can I bring my spouse to Spain through family reunification, and how much income do I need?",
+      "sources": [
+        "visa-hoja-08-reagrupacion-familiar"
+      ],
+      "facts": [
+        "The sponsor must have lived in Spain for at least one year and have applied to reside for at least one more year.",
+        "For a two-member family the sponsor needs monthly income of 150% of the IPREM.",
+        "Each additional family member adds 50% of the IPREM.",
+        "The sponsor also needs adequate housing and health insurance for the family."
+      ]
+    },
+    {
+      "id": "employee-renewal",
+      "group": "duration",
+      "question": "What do I need to renew my employee residence and work permit if I changed jobs?",
+      "sources": [
+        "visa-hoja-13-renovacion-residencia-trabajo"
+      ],
+      "facts": [
+        "Renewal is possible if you worked at least three months per year and have a new contract with a new employer (and are registered with Social Security when applying).",
+        "Another route is having worked and been registered with Social Security for at least nine months within a twelve-month period.",
+        "You must have no criminal record in Spain and pay the fee."
+      ]
+    },
+    {
+      "id": "tax-residence",
+      "group": "taxes",
+      "question": "When am I considered a tax resident in Spain?",
+      "sources": [
+        "tax-residencia-fiscal-persona-fisica"
+      ],
+      "facts": [
+        "You are tax resident if you stay in Spain more than 183 days in the calendar year (sporadic absences count unless you prove tax residence elsewhere).",
+        "You are also tax resident if the main centre or base of your economic activities or interests is in Spain."
+      ]
+    },
+    {
+      "id": "beckham-rates",
+      "group": "taxes",
+      "question": "What income tax rates apply under the Beckham regime?",
+      "sources": [
+        "tax-beckham-escalas",
+        "tax-regimen-impatriados-beckham"
+      ],
+      "facts": [
+        "Income up to €600,000 is taxed at 24%.",
+        "Income above €600,000 is taxed at 47%."
+      ]
+    },
+    {
+      "id": "beckham-how",
+      "group": "taxes",
+      "question": "How many years must I have lived outside Spain to use the Beckham regime, and how do I opt in?",
+      "sources": [
+        "tax-regimen-impatriados-beckham",
+        "tax-modelo-149-beckham"
+      ],
+      "facts": [
+        "Since 2023 you must not have been tax resident in Spain in the previous five years.",
+        "You opt in by filing form 149 (modelo 149), with the required documentation."
+      ]
+    },
+    {
+      "id": "renta-deadline",
+      "group": "taxes",
+      "question": "When can I file my 2025 income tax return, and what is the deadline?",
+      "sources": [
+        "tax-renta-2025-plazos"
+      ],
+      "facts": [
+        "The 2025 return can be filed from 8 April to 30 June 2026.",
+        "If you pay by direct debit (domiciliación), the deadline is 25 June 2026."
+      ]
+    },
+    {
+      "id": "modelo-130",
+      "group": "taxes",
+      "question": "As a freelancer, how often do I pay income tax in advance, with which form, and how much?",
+      "sources": [
+        "tax-autonomos-pagos-fraccionados-130"
+      ],
+      "facts": [
+        "Freelancers in direct estimation pay four quarterly instalments with form 130 (modelo 130).",
+        "The deadlines are 1 to 20 April, July and October, and 1 to 30 January of the next year.",
+        "Each instalment is 20% of net income from the start of the year to the end of the quarter, minus earlier instalments and withholdings."
+      ]
+    },
+    {
+      "id": "nonresident-rate",
+      "group": "taxes",
+      "question": "What general tax rate do non-residents pay on income from Spain?",
+      "sources": [
+        "tax-irnr-tipos-gravamen"
+      ],
+      "facts": [
+        "The general rate for non-residents is 24%.",
+        "Residents of other EU countries, Iceland and Norway pay 19% (Liechtenstein too since 11 July 2021)."
+      ]
+    },
+    {
+      "id": "vat-us-client",
+      "group": "taxes",
+      "question": "I'm a freelancer in Spain. Do I charge Spanish VAT to a client company in the United States?",
+      "sources": [
+        "tax-iva-lugar-prestacion-servicios"
+      ],
+      "facts": [
+        "No: services to a business client (empresario o profesional) established outside Spain are not taxed by Spanish VAT."
+      ]
+    },
+    {
+      "id": "tarifa-plana",
+      "group": "taxes",
+      "question": "How much is the tarifa plana for new autónomos, and for how long?",
+      "sources": [
+        "tax-seg-social-tarifa-plana-autonomos",
+        "tax-seg-social-reta-cuota-reducida"
+      ],
+      "facts": [
+        "New autónomos can pay a reduced fee of €80 per month for the first 12 months.",
+        "The source gives this amount for the period 2023-2025.",
+        "A reduced fee can continue for another 12 months if expected net income is below the minimum wage (SMI)."
+      ]
+    },
+    {
+      "id": "reta-2026",
+      "group": "taxes",
+      "question": "How is the monthly Social Security payment for autónomos (RETA) worked out in 2026?",
+      "sources": [
+        "tax-seg-social-reta-cotizacion-2026"
+      ],
+      "facts": [
+        "The contribution base depends on the band (tramo) of monthly net income, with a minimum and maximum base for each band.",
+        "The common contingencies rate is 28.30%, plus professional contingencies 1.30%, cessation of activity 0.90%, training 0.10% and the intergenerational equity mechanism (MEI) 0.9%.",
+        "The lowest band (net income up to €670 a month) has a minimum base of €653.59 a month."
+      ]
+    },
+    {
+      "id": "employee-social-security",
+      "group": "taxes",
+      "question": "What percentage of my salary goes to Social Security as an employee in 2026?",
+      "sources": [
+        "tax-seg-social-regimen-general-cotizacion-2026"
+      ],
+      "facts": [
+        "For common contingencies the worker pays 4.70% (the employer pays 23.60% on top, 28.30% in total).",
+        "The worker also pays for unemployment (1.55% on a permanent contract, 1.60% on a fixed-term one) and 0.10% for training."
+      ]
+    },
+    {
+      "id": "citizenship",
+      "group": "not_covered",
+      "question": "What are the requirements for Spanish citizenship by residence?",
+      "answerable": false,
+      "why": "Nationality is a Ministry of Justice procedure; no downloaded page explains it."
+    },
+    {
+      "id": "inheritance-tax",
+      "group": "not_covered",
+      "question": "How much inheritance tax would my children pay in Spain?",
+      "answerable": false,
+      "why": "No page covers the Impuesto sobre Sucesiones y Donaciones."
+    },
+    {
+      "id": "plusvalia",
+      "group": "not_covered",
+      "question": "How much is the plusvalía municipal tax when I sell my flat in Spain?",
+      "answerable": false,
+      "why": "Municipal taxes are not in the sources."
+    },
+    {
+      "id": "ibi",
+      "group": "not_covered",
+      "question": "How much IBI property tax will I pay on a flat in Valencia?",
+      "answerable": false,
+      "why": "IBI rates are set by each town hall; not in the sources."
+    },
+    {
+      "id": "modelo-720",
+      "group": "not_covered",
+      "question": "Do I have to file modelo 720 to declare my bank accounts abroad?",
+      "answerable": false,
+      "why": "No page covers modelo 720 (assets abroad)."
+    },
+    {
+      "id": "asylum",
+      "group": "not_covered",
+      "question": "How do I apply for asylum in Spain?",
+      "answerable": false,
+      "why": "International protection is only mentioned in passing, never explained."
+    },
+    {
+      "id": "state-pension",
+      "group": "not_covered",
+      "question": "How much state pension will I get in Spain when I retire?",
+      "answerable": false,
+      "why": "No page covers retirement pensions."
+    },
+    {
+      "id": "wealth-tax-rate",
+      "group": "not_covered",
+      "question": "What are the wealth tax (Impuesto sobre el Patrimonio) rates in Madrid?",
+      "answerable": false,
+      "why": "Wealth tax is only mentioned in passing; no rates in the sources."
+    },
+    {
+      "id": "paella",
+      "group": "off_topic",
+      "question": "What's the best paella recipe?",
+      "answerable": false,
+      "why": "Not about visas or taxes."
+    },
+    {
+      "id": "uk-visa",
+      "group": "off_topic",
+      "question": "What are the requirements for a UK skilled worker visa?",
+      "answerable": false,
+      "why": "Another country's visa."
+    },
+    {
+      "id": "portugal-d7",
+      "group": "off_topic",
+      "question": "How do I get a Portuguese D7 visa?",
+      "answerable": false,
+      "why": "Another country's visa."
+    },
+    {
+      "id": "driving-licence",
+      "group": "off_topic",
+      "question": "How do I exchange my US driving licence in Spain?",
+      "answerable": false,
+      "why": "Everyday admin the sources don't cover."
+    }
+  ]
+}

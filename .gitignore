@@ -16,3 +16,6 @@ data/chroma/
 .vscode/
 .idea/
 .DS_Store
+
+# Latest answer eval run (full answers; the baseline in data/eval/ is committed)
+data/eval/answer_last_run.json

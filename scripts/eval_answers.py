@@ -1,0 +1,326 @@
+"""
+Test the whole app, answers included: are the answers right, backed by the sources, and
+does the app say "I don't know" when the sources can't answer?
+
+eval_retrieval.py checks search only ("did the right page come back?"). This script runs
+the real answer_question() and has a second, cheap model grade each answer, like a
+teacher marking an exam against an answer key. That second model is the "LLM judge".
+
+Frontend analogy: eval_retrieval.py is a test that the API returns the right data; this
+one is an end-to-end test that the rendered page shows the right thing. And because text
+can't be compared with ===, the judge plays the role of a snapshot reviewer that knows
+what "equivalent" means.
+
+The questions live in data/eval/answer_questions.json:
+  answerable   each lists 1-4 facts a good answer must contain, written from the official
+               page. The judge marks each fact covered, partly, missing or contradicted.
+  unanswerable on-topic questions the pages don't cover (inheritance tax, citizenship...)
+               and off-topic ones (a paella recipe). The app must say "I don't know".
+               This is checked from the answer's status, no judge needed.
+
+Scores (higher is better, except "wrongly refused"):
+  facts            share of expected facts in the answers (partly counts half)
+  correct          share of answers with at least 75% of the facts and no contradiction
+  grounded         share of answers where every factual claim is backed by the sources the
+                   model was given (no made-up numbers or rules: "hallucination" check)
+  cited            share of answers with [n] citations that point at a real source
+  bilingual        share of answers with both an English and a matching Spanish part
+  page found       share of questions where search returned the page the facts come from
+                   (when this is low, fix search; when it's high but facts are low, fix the prompt)
+  said I don't know  share of unanswerable questions that got "I don't know"
+  wrongly refused  share of answerable questions that got "I don't know"
+
+Baseline: the first run is saved with --save-baseline into data/eval/answer_baseline.json
+(committed). Every later run prints its scores next to the baseline and lists the
+questions that got worse, so a change to search or the prompt can be judged by numbers,
+like a visual regression test against approved screenshots.
+
+Run it from the project folder (needs OPENAI_API_KEY in .env and the Chroma DB):
+    python scripts/eval_answers.py                  # run all, compare with the baseline
+    python scripts/eval_answers.py --save-baseline  # run all and make this the new baseline
+    python scripts/eval_answers.py --only beckham-rates,tarifa-plana   # a few questions, quick check
+Cost: under $1 per full run with the mini models (one real answer, about the price of
+asking the app, plus one judge call that reads the same sources, per question). Answers vary a little between runs, so a change of a few
+points on one run is noise; compare several runs before trusting a small gain.
+"""
+
+import argparse
+import json
+import os
+import re
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Literal
+
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_openai import ChatOpenAI
+from openai import OpenAIError
+from pydantic import BaseModel, Field
+
+from ask import ANSWERED, DEFAULT_CHAT_MODEL, answer_question, build_context, get_chat_model, get_keyword_index
+from vector_store import BUILD_HELP, explain_openai_error, get_vector_store, index_is_empty
+
+EVAL_DIR = Path(__file__).resolve().parent.parent / "data" / "eval"
+QUESTIONS_FILE = EVAL_DIR / "answer_questions.json"
+BASELINE_FILE = EVAL_DIR / "answer_baseline.json"
+LAST_RUN_FILE = EVAL_DIR / "answer_last_run.json"  # gitignored: the full answers of the latest run
+
+# The judge is the same cheap model as the app by default, but asked to think before it
+# grades (reasoning effort "medium"): without that it flagged claims as made up that were
+# in the sources, in Spanish or in a table. A stronger judge (OPENAI_JUDGE_MODEL=gpt-5.4
+# in .env) costs about 7x more.
+DEFAULT_JUDGE_MODEL = DEFAULT_CHAT_MODEL
+JUDGE_REASONING_EFFORT = "medium"
+
+CORRECT_THRESHOLD = 0.75  # an answer is "correct" with at least this share of the facts
+FACT_POINTS = {"covered": 1.0, "partly": 0.5, "missing": 0.0, "contradicted": 0.0}
+
+
+# What the judge must return. with_structured_output() makes the model fill in exactly
+# this shape, like a TypeScript type the response is validated against.
+class FactVerdict(BaseModel):
+    fact: int = Field(description="The fact's number from the list, starting at 1")
+    verdict: Literal["covered", "partly", "missing", "contradicted"]
+
+
+class Judgement(BaseModel):
+    facts: list[FactVerdict] = Field(description="One verdict per expected fact, in order")
+    unsupported_claims: list[str] = Field(
+        description="Factual claims in the English answer that none of the numbered sources supports. Empty if none."
+    )
+    spanish_matches_english: bool = Field(description="The Spanish part says the same as the English part")
+    comment: str = Field(description="One sentence on the main problem, or 'ok'")
+
+
+JUDGE_PROMPT = """You grade answers from an assistant about Spanish visas and taxes. The assistant answers in English and Spanish, only from numbered official sources.
+
+You get: the question, the expected facts (an answer key written from the official page), the numbered sources the assistant was given, and its answer.
+
+1. For each expected fact, decide:
+   - covered: the answer states it (any wording, any language; numbers must match, "€80" = "80 euros")
+   - partly: the answer has part of it, or states it vaguely (for example "a percentage of the minimum wage" without the percentage)
+   - missing: the answer doesn't mention it
+   - contradicted: the answer says something incompatible with it (a different number, the opposite rule)
+   Grade only what the fact asks; extra details in the answer don't matter here.
+2. List the factual claims in the ENGLISH answer that none of the numbered sources supports: numbers, rates, dates, deadlines, conditions, rules, form numbers. Before listing a claim, look for it in EVERY source, including tables and footnotes: the sources are in Spanish and the answer translates them, so match the meaning, not the words. A claim is supported if any source says it. Sums or examples worked out from a source's own figures (for example adding the worker's rates from a table, or base x rate) are supported if the arithmetic is right. Do NOT list: explanations of Spanish terms, the line saying what the sources don't cover, or advice to check the official page. List a claim only when you checked and no source says it or it contradicts a source; when unsure, leave it out. Be strict about numbers.
+3. Say whether the Spanish part says the same thing as the English part (same facts and numbers; wording may differ).
+Reply in the requested JSON format."""
+
+
+@dataclass
+class Graded:
+    """One question's outcome. Like one row of a test report."""
+    id: str
+    group: str
+    answerable: bool
+    status: str                     # ask.py's status: answered, out_of_scope, weak_match or model
+    passed: bool                    # the one-line verdict for this question
+    page_found: bool | None = None  # did search return a page the facts come from?
+    fact_score: float | None = None  # 0 to 1
+    contradicted: bool = False
+    grounded: bool | None = None
+    cited: bool | None = None
+    bilingual: bool | None = None
+    unsupported_claims: list[str] = field(default_factory=list)
+    comment: str = ""
+    answer: str = ""
+
+
+def load_questions(path: Path = QUESTIONS_FILE) -> list[dict]:
+    questions = json.loads(path.read_text(encoding="utf-8"))["questions"]
+    for q in questions:
+        q.setdefault("answerable", True)
+    return questions
+
+
+def split_answer(answer: str) -> tuple[str, str]:
+    """The English and the Spanish part of a "## English ... ## Español ..." answer."""
+    parts = re.split(r"^## Español[ \t]*$", answer, maxsplit=1, flags=re.MULTILINE)
+    english = re.sub(r"^\s*## English[ \t]*\n", "", parts[0]).strip()
+    spanish = parts[1].strip() if len(parts) > 1 else ""
+    return english, spanish
+
+
+def citations_ok(answer: str, n_sources: int) -> bool:
+    """At least one [n] in the English part, and every [n] points at a source that exists."""
+    english, _ = split_answer(answer)
+    numbers = [int(n) for n in re.findall(r"\[(\d+)\]", english)]
+    return bool(numbers) and all(1 <= n <= n_sources for n in numbers)
+
+
+def fact_score(verdicts: list[str]) -> float:
+    return sum(FACT_POINTS[v] for v in verdicts) / len(verdicts) if verdicts else 0.0
+
+
+def judge_answer(judge, question: dict, results, answer: str) -> Judgement:
+    facts = "\n".join(f"{i}. {fact}" for i, fact in enumerate(question["facts"], start=1))
+    message = (
+        f"Question: {question['question']}\n\n"
+        f"Expected facts:\n{facts}\n\n"
+        f"Numbered sources the assistant was given:\n\n{build_context(results)}\n\n"
+        f"Assistant's answer:\n\n{answer}"
+    )
+    return judge.invoke([SystemMessage(JUDGE_PROMPT), HumanMessage(message)])
+
+
+def grade(question: dict, result, judgement: Judgement | None) -> Graded:
+    """Turn one answer (and the judge's verdict, for answerable questions) into scores. No API calls."""
+    base = dict(id=question["id"], group=question["group"], answerable=question["answerable"],
+                status=result.status, answer=result.answer)
+    if not question["answerable"]:
+        return Graded(**base, passed=result.status != ANSWERED)
+    page_found = bool(set(question["sources"]) & {doc.metadata["source_id"] for doc, _ in result.results})
+    if result.status != ANSWERED or judgement is None:  # wrongly said "I don't know"
+        return Graded(**base, passed=False, page_found=page_found, fact_score=0.0, comment="refused")
+    # Line the verdicts up with the facts; a fact the judge skipped counts as missing.
+    by_number = {v.fact: v.verdict for v in judgement.facts}
+    verdicts = [by_number.get(i, "missing") for i in range(1, len(question["facts"]) + 1)]
+    score = fact_score(verdicts)
+    contradicted = "contradicted" in verdicts
+    _english, spanish = split_answer(result.answer)
+    return Graded(
+        **base,
+        passed=score >= CORRECT_THRESHOLD and not contradicted,
+        page_found=page_found,
+        fact_score=score,
+        contradicted=contradicted,
+        grounded=not judgement.unsupported_claims,
+        cited=citations_ok(result.answer, len(result.results)),
+        bilingual=bool(spanish) and judgement.spanish_matches_english,
+        unsupported_claims=judgement.unsupported_claims,
+        comment=judgement.comment,
+    )
+
+
+def share(values: list) -> float | None:
+    values = [v for v in values if v is not None]
+    return sum(values) / len(values) if values else None
+
+
+def summarize(graded: list[Graded]) -> dict[str, float | None]:
+    """The headline numbers. Every one is a share from 0 to 1."""
+    answerable = [g for g in graded if g.answerable]
+    answered = [g for g in answerable if g.status == ANSWERED]
+    unanswerable = [g for g in graded if not g.answerable]
+    return {
+        "facts": share([g.fact_score for g in answerable]),
+        "correct": share([g.passed for g in answerable]),
+        "grounded": share([g.grounded for g in answered]),
+        "cited": share([g.cited for g in answered]),
+        "bilingual": share([g.bilingual for g in answered]),
+        "page found": share([g.page_found for g in answerable]),
+        "said I don't know": share([g.passed for g in unanswerable]),
+        "wrongly refused": share([g.status != ANSWERED for g in answerable]),
+    }
+
+
+LOWER_IS_BETTER = {"wrongly refused"}
+
+
+def regressions(graded: list[Graded], baseline: dict) -> list[str]:
+    """Ids that passed in the baseline and fail now."""
+    passed_before = {row["id"] for row in baseline.get("questions", []) if row["passed"]}
+    return [g.id for g in graded if g.id in passed_before and not g.passed]
+
+
+def fmt(value: float | None) -> str:
+    return "   -" if value is None else f"{value:>4.0%}"
+
+
+def print_report(graded: list[Graded], summary: dict, baseline: dict | None) -> None:
+    print("\nPer question")
+    for g in graded:
+        mark = "ok  " if g.passed else "FAIL"
+        if g.answerable:
+            detail = f"facts {fmt(g.fact_score)}"
+            if g.status != ANSWERED:
+                detail += f"  said I don't know ({g.status})"
+            else:
+                flags = [name for name, ok in (("not grounded", g.grounded), ("no citations", g.cited),
+                                               ("Spanish differs", g.bilingual)) if not ok]
+                flags += ["contradicted"] if g.contradicted else []
+                flags += [] if g.page_found else ["page not found by search"]
+                detail += ("  " + ", ".join(flags)) if flags else ""
+        else:
+            detail = f"said I don't know ({g.status})" if g.passed else "ANSWERED instead of I don't know"
+        print(f"  {mark} {g.group:<12} {g.id:<26} {detail}")
+        for claim in g.unsupported_claims:
+            print(f"         unsupported: {claim}")
+        if not g.passed and g.answerable and g.comment and g.comment != "refused":
+            print(f"         judge: {g.comment}")
+
+    base = (baseline or {}).get("summary", {})
+    print(f"\n{'score':<20} {'now':>5} {'baseline':>9} {'change':>7}")
+    for name, value in summary.items():
+        before = base.get(name)
+        change = ""
+        if value is not None and before is not None:
+            diff = round((value - before) * 100)
+            better = diff < 0 if name in LOWER_IS_BETTER else diff > 0
+            change = f"{diff:+d}" + (" better" if better and diff else " worse" if diff else "")
+        print(f"{name:<20} {fmt(value):>5} {fmt(before):>9} {change:>7}")
+    n_answerable = sum(g.answerable for g in graded)
+    print(f"({n_answerable} answerable and {len(graded) - n_answerable} unanswerable questions)")
+    if baseline:
+        worse = regressions(graded, baseline)
+        print(f"\nPassed in the baseline, failing now: {', '.join(worse) if worse else 'none'}")
+
+
+def run_one(question: dict, store, llm, judge, keyword_index) -> Graded:
+    result = answer_question(question["question"], store, llm, keyword_index=keyword_index)
+    judgement = None
+    if question["answerable"] and result.status == ANSWERED:
+        judgement = judge_answer(judge, question, result.results, result.answer)
+    return grade(question, result, judgement)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Grade the app's answers with an LLM judge.")
+    parser.add_argument("--save-baseline", action="store_true", help="save this run as the new baseline")
+    parser.add_argument("--only", help="comma-separated question ids, for a quick check")
+    parser.add_argument("--workers", type=int, default=4, help="questions answered at the same time")
+    args = parser.parse_args()
+
+    questions = load_questions()
+    if args.only:
+        wanted = set(args.only.split(","))
+        questions = [q for q in questions if q["id"] in wanted]
+        if args.save_baseline:
+            sys.exit("--save-baseline needs the full set (leave out --only).")
+
+    try:
+        store = get_vector_store()
+        if index_is_empty(store):
+            sys.exit(BUILD_HELP)
+        llm = get_chat_model()
+        judge_model = os.environ.get("OPENAI_JUDGE_MODEL", DEFAULT_JUDGE_MODEL)
+        judge = ChatOpenAI(model=judge_model, reasoning_effort=JUDGE_REASONING_EFFORT).with_structured_output(Judgement)
+        keyword_index = get_keyword_index()
+        print(f"Answering {len(questions)} questions with {llm.model_name}, judged by {judge_model}...")
+        # Several questions at once, like Promise.all with a concurrency limit.
+        with ThreadPoolExecutor(max_workers=args.workers) as pool:
+            graded = list(pool.map(lambda q: run_one(q, store, llm, judge, keyword_index), questions))
+    except OpenAIError as error:
+        sys.exit(explain_openai_error(error))
+
+    summary = summarize(graded)
+    # A subset can't be compared with the full baseline's scores.
+    compare = not args.save_baseline and not args.only and BASELINE_FILE.exists()
+    baseline = json.loads(BASELINE_FILE.read_text("utf-8")) if compare else None
+    print_report(graded, summary, baseline)
+
+    run = {"model": llm.model_name, "judge": judge_model, "summary": summary,
+           "questions": [asdict(g) for g in graded]}
+    LAST_RUN_FILE.write_text(json.dumps(run, ensure_ascii=False, indent=2), encoding="utf-8")
+    print("\nFull answers saved to data/eval/answer_last_run.json")
+    if args.save_baseline:
+        # The baseline keeps scores and verdicts but not the long answers, so its diff stays readable.
+        rows = [{k: v for k, v in asdict(g).items() if k != "answer"} for g in graded]
+        BASELINE_FILE.write_text(json.dumps({**run, "questions": rows}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"Saved as the new baseline: {BASELINE_FILE.name}")
+
+
+if __name__ == "__main__":
+    main()

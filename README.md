@@ -88,6 +88,28 @@ A third check asks 12 questions the app should not answer (a paella recipe, a US
 
 The Spanish queries are written by the model and vary slightly between runs, so scores move by a few points. By topic, requirements and switching score best; family questions are the weakest.
 
+### Answer quality
+
+Finding the right page is not enough: the answer also has to say the right thing. `scripts/eval_answers.py` runs the full app on 35 questions in [`data/eval/answer_questions.json`](data/eval/answer_questions.json) and has a second model (the "judge", `gpt-5.4-mini`) grade each answer:
+
+- **23 questions with an answer key**: for each, 1 to 4 facts written from the official page (for example "24% up to €600,000, 47% above"). The judge marks each fact covered, partly, missing or contradicted, and lists any claim the sources don't back up.
+- **12 questions the app must not answer**: 8 about Spain that the official pages here don't cover (citizenship, inheritance tax, plusvalía, IBI, modelo 720, asylum, pensions, wealth tax) and 4 off-topic ones. These pass only with "I don't know".
+
+| Score | Baseline | What it means |
+|---|---|---|
+| Facts found | 78% | Share of the expected facts in the answers (partly counts half) |
+| Correct answers | 70% (16 of 23) | At least 75% of the facts and nothing contradicted |
+| Grounded | 91% | No claim the sources don't support |
+| Cited | 100% | Every answer cites [n] sources that exist |
+| Spanish matches English | 100% | |
+| Right page found by search | 100% | So the misses are in the answer step, or in which chunks of the page come back |
+| Said "I don't know" when it should | 100% (12 of 12) | |
+| Said "I don't know" when it shouldn't | 0% | |
+
+The scores are saved in [`data/eval/answer_baseline.json`](data/eval/answer_baseline.json), and every run is compared with it, listing any question that passed before and fails now. A second run with no code change scored 80% facts and 70% correct, with two different questions flipping, so treat a change of a few points as noise.
+
+The answers that fail most often: per-family-member income for the non-lucrative visa (the second part of the rule is in a chunk search doesn't return), the 20% rate in modelo 130 payments, the non-resident rate for Liechtenstein, the renewal routes for an employee permit, and family reunification (it mixes in the rule for minors).
+
 ## Run it on your computer
 
 You need Python 3.10+ (developed with 3.12), Node.js 20+, git, and your own OpenAI API key. Setup takes about 10 minutes, most of it downloading the official pages.
@@ -191,9 +213,10 @@ The API keeps no state: for follow-ups, send earlier turns back as `history`, us
 |---|---|---|
 | `pytest` | Unit tests for every script: search merging, keyword search, chunking, the sources list, the coverage grid and the API. Uses a fake model and database. | No |
 | `python scripts/eval_retrieval.py` | Search quality on the 44 known questions (table above), per topic, and the "I don't know" check | Yes (a few cents) |
+| `python scripts/eval_answers.py` | Answer quality on 35 questions, graded by a judge model and compared with the saved baseline (`--save-baseline` to replace it, `--only id1,id2` for a quick check) | Yes (under $1 a run) |
 
 ```bash
-pytest          # 108 tests, about 2 seconds
+pytest          # 124 tests, about 2 seconds
 pytest -v       # one line per test
 ```
 
@@ -215,6 +238,8 @@ pytest -v       # one line per test
 | `scripts/split_into_chunks.py` | Splits texts into chunks with source details |
 | `scripts/build_vector_store.py` | Embeds all chunks into the database |
 | `scripts/eval_retrieval.py` | Measures how often search finds the right page |
+| `scripts/eval_answers.py` | Grades full answers with a judge model, and checks "I don't know" |
+| `data/eval/` | Answer-eval questions with their answer keys, and the saved baseline scores |
 | `scripts/search_samples.py` | Shows which chunks come back for a question (debugging) |
 | `data/sources.json` | The list of official pages |
 | `data/manual/` | Hand-saved official pages |
