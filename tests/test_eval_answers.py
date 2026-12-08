@@ -6,7 +6,7 @@ from pathlib import Path
 
 from ask import ANSWERED, NOT_COVERED_BY_MODEL, NOT_COVERED_OUT_OF_SCOPE, AnswerResult
 from eval_answers import (
-    BASELINE_FILE, FactVerdict, Judgement, citations_ok, fact_score, grade, load_questions, regressions,
+    BASELINE_FILE, PASS_BAR, FactVerdict, check_pass_bar, Judgement, citations_ok, fact_score, grade, load_questions, regressions,
     split_answer, summarize,
 )
 from langchain_core.documents import Document
@@ -140,3 +140,17 @@ def test_regressions_lists_questions_that_used_to_pass():
     baseline = {"questions": [{"id": "beckham-rates", "passed": True}]}
     assert regressions(now, baseline) == ["beckham-rates"]
     assert regressions(now, {"questions": [{"id": "beckham-rates", "passed": False}]}) == []
+
+
+def test_pass_bar():
+    good = {"correct": 0.87, "grounded": 0.91, "said I don't know": 1.0, "wrongly refused": 0.0}
+    assert check_pass_bar(good) == []
+    misses = check_pass_bar(good | {"correct": 0.70, "wrongly refused": 0.04})
+    assert [m.split()[0] for m in misses] == ["correct", "wrongly"]
+    assert check_pass_bar({}) != []  # missing scores fail
+
+
+def test_saved_baseline_clears_the_pass_bar():
+    baseline = json.loads(BASELINE_FILE.read_text("utf-8"))
+    assert check_pass_bar(baseline["summary"]) == [], "the saved baseline should pass PASS_BAR"
+    assert set(PASS_BAR) <= baseline["summary"].keys()

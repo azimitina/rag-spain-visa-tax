@@ -30,6 +30,11 @@ Scores (higher is better, except "wrongly refused"):
   said I don't know  share of unanswerable questions that got "I don't know"
   wrongly refused  share of answerable questions that got "I don't know"
 
+Pass or fail: a full run checks the scores against PASS_BAR (for example at least 80%
+correct answers and every unanswerable question refused). It prints PASS, or FAIL with the
+scores that missed, and then exits with code 1, so `python scripts/eval_answers.py && echo ok`
+works like `npm test`.
+
 Baseline: the first run is saved with --save-baseline into data/eval/answer_baseline.json
 (committed). Every later run prints its scores next to the baseline and lists the
 questions that got worse, so a change to search or the prompt can be judged by numbers,
@@ -220,6 +225,28 @@ def summarize(graded: list[Graded]) -> dict[str, float | None]:
 
 LOWER_IS_BETTER = {"wrongly refused"}
 
+# The bar a full run must clear, or the script exits with an error, like a test suite going red.
+# Set from 5 runs of the current app (correct 83-87%, grounded 91-100%, "I don't know" always
+# right) with a little room for run-to-run noise: one question is about 4 points.
+PASS_BAR = {
+    "correct": 0.80,            # at least 80% fully correct answers (19 of 23)
+    "grounded": 0.85,           # at most 3 answers with an unsupported claim
+    "said I don't know": 1.0,   # every unanswerable question refused
+    "wrongly refused": 0.0,     # no real question refused
+}
+
+
+def check_pass_bar(summary: dict) -> list[str]:
+    """The scores that miss the bar, as readable lines. Empty list = pass."""
+    misses = []
+    for name, bar in PASS_BAR.items():
+        value = summary.get(name)
+        missed = value is None or (value > bar if name in LOWER_IS_BETTER else value < bar)
+        if missed:
+            shown = "-" if value is None else f"{value:.0%}"
+            misses.append(f"{name} {shown} (needs {'at most' if name in LOWER_IS_BETTER else 'at least'} {bar:.0%})")
+    return misses
+
 
 def regressions(graded: list[Graded], baseline: dict) -> list[str]:
     """Ids that passed in the baseline and fail now."""
@@ -335,6 +362,14 @@ def main() -> None:
         rows = [{k: v for k, v in asdict(g).items() if k != "answer"} for g in graded]
         BASELINE_FILE.write_text(json.dumps({**run, "questions": rows}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"Saved as the new baseline: {BASELINE_FILE.name}")
+
+    if args.only:
+        return  # a few questions can't pass or fail the whole bar
+    misses = check_pass_bar(summary)
+    if misses:
+        print("\nFAIL: below the bar for " + "; ".join(misses))
+        sys.exit(1)  # non-zero exit code, so a script or CI job sees the failure
+    print("\nPASS: every score clears the bar (see PASS_BAR in eval_answers.py)")
 
 
 if __name__ == "__main__":

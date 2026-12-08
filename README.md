@@ -106,7 +106,9 @@ Finding the right page is not enough: the answer also has to say the right thing
 | Said "I don't know" when it should | 100% (12 of 12) | |
 | Said "I don't know" when it shouldn't | 0% | |
 
-The scores are saved in [`data/eval/answer_baseline.json`](data/eval/answer_baseline.json), and every run is compared with it, listing any question that passed before and fails now. The same code scores a few points differently from run to run (one question out of 23 is 4 points), so the changes below were each measured over several runs.
+The scores are saved in [`data/eval/answer_baseline.json`](data/eval/answer_baseline.json), and every run is compared with it, listing any question that passed before and fails now. A full run also checks a pass bar and prints PASS or FAIL: at least 80% correct answers, at least 85% grounded, every unanswerable question refused and no real question refused. On FAIL it exits with an error code, like a failing test suite. The current app passed all 5 runs so far.
+
+The same code scores a few points differently from run to run (one question out of 23 is 4 points), so the changes below were each measured over several runs.
 
 **Changes tried** (3 runs each, because answers vary run to run):
 
@@ -227,10 +229,10 @@ The API keeps no state: for follow-ups, send earlier turns back as `history`, us
 |---|---|---|
 | `pytest` | Unit tests for every script: search merging, keyword search, chunking, the sources list, the coverage grid and the API. Uses a fake model and database. | No |
 | `python scripts/eval_retrieval.py` | Search quality on the 44 known questions (table above), per topic, and the "I don't know" check | Yes (a few cents) |
-| `python scripts/eval_answers.py` | Answer quality on 35 questions, graded by a judge model and compared with the saved baseline (`--save-baseline` to replace it, `--only id1,id2` for a quick check, `--top-k 20` and similar to try a search setting) | Yes (under $1 a run) |
+| `python scripts/eval_answers.py` | Answer quality on 35 questions, graded by a judge model, compared with the saved baseline, and checked against a pass bar (exits with an error on FAIL) (`--save-baseline` to replace it, `--only id1,id2` for a quick check, `--top-k 20` and similar to try a search setting) | Yes (under $1 a run) |
 
 ```bash
-pytest          # 124 tests, about 2 seconds
+pytest          # 130 tests, about 2 seconds
 pytest -v       # one line per test
 ```
 
