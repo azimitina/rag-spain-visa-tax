@@ -2,11 +2,11 @@
   "model": "gpt-5.4-mini",
   "judge": "gpt-5.4-mini",
   "summary": {
-    "facts": 0.8638211382113821,
-    "correct": 0.7804878048780488,
-    "grounded": 0.9512195121951219,
+    "facts": 0.8657407407407408,
+    "correct": 0.8222222222222222,
+    "grounded": 0.9111111111111111,
     "cited": 1.0,
-    "bilingual": 0.975609756097561,
+    "bilingual": 1.0,
     "page found": 1.0,
     "said I don't know": 1.0,
     "wrongly refused": 0.0
@@ -32,15 +32,15 @@
       "group": "requirements",
       "answerable": true,
       "status": "answered",
-      "passed": false,
+      "passed": true,
       "page_found": true,
-      "fact_score": 0.0,
+      "fact_score": 1.0,
       "contradicted": false,
       "grounded": true,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "The answer avoids the actual question about working for Spanish clients and only describes the general foreign-client rule."
+      "comment": "ok"
     },
     {
       "id": "nomad-autonomo-contract",
@@ -94,13 +94,13 @@
       "status": "answered",
       "passed": true,
       "page_found": true,
-      "fact_score": 1.0,
+      "fact_score": 0.8333333333333334,
       "contradicted": false,
       "grounded": true,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "ok"
+      "comment": "Missing the 60-day/validity condition for applying for the residence authorization from Spain."
     },
     {
       "id": "nomad-switch",
@@ -115,22 +115,22 @@
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "Fact 1 is only partial because it leaves out that the teleworker-permit requirements must still be maintained."
+      "comment": "Fact 1 is incomplete because it omits that the teleworker-permit requirements must still be maintained."
     },
     {
       "id": "student-to-employee",
       "group": "switching",
       "answerable": true,
       "status": "answered",
-      "passed": false,
+      "passed": true,
       "page_found": true,
-      "fact_score": 0.6666666666666666,
+      "fact_score": 1.0,
       "contradicted": false,
       "grounded": true,
       "cited": true,
-      "bilingual": false,
+      "bilingual": true,
       "unsupported_claims": [],
-      "comment": "It misses the key requirement about having a signed work contract guaranteeing continuous work during the permit period."
+      "comment": "ok"
     },
     {
       "id": "job-search-permit",
@@ -184,28 +184,28 @@
       "status": "answered",
       "passed": false,
       "page_found": true,
-      "fact_score": 0.375,
-      "contradicted": false,
+      "fact_score": 0.25,
+      "contradicted": true,
       "grounded": true,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "The answer gets the timing rule right, but it omits the requested income figures and only partly covers the housing/insurance requirement."
+      "comment": "The answer misses the actual income rule (150% IPREM for two people plus 50% for each extra member) and the housing/insurance requirements, and instead says the sources do not give a spouse income threshold."
     },
     {
       "id": "employee-renewal",
       "group": "duration",
       "answerable": true,
       "status": "answered",
-      "passed": false,
+      "passed": true,
       "page_found": true,
-      "fact_score": 0.6666666666666666,
+      "fact_score": 1.0,
       "contradicted": false,
       "grounded": true,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "The answer gets the main renewal routes right, but it leaves out the Social Security-at-application detail and the fee requirement."
+      "comment": "ok"
     },
     {
       "id": "tax-residence",
@@ -272,30 +272,32 @@
       "group": "taxes",
       "answerable": true,
       "status": "answered",
-      "passed": true,
+      "passed": false,
       "page_found": true,
-      "fact_score": 0.8333333333333334,
-      "contradicted": false,
+      "fact_score": 0.6666666666666666,
+      "contradicted": true,
       "grounded": true,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "Fact 3 is only partly covered because the answer omits the withholding deduction in the calculation."
+      "comment": "The answer gets the timing and form right, but it gives the wrong calculation rule for direct-estimation freelancers, using module-based percentages instead of 20% of net income minus prior instalments and withholdings."
     },
     {
       "id": "nonresident-rate",
       "group": "taxes",
       "answerable": true,
       "status": "answered",
-      "passed": true,
+      "passed": false,
       "page_found": true,
-      "fact_score": 1.0,
-      "contradicted": false,
-      "grounded": true,
+      "fact_score": 0.5,
+      "contradicted": true,
+      "grounded": false,
       "cited": true,
       "bilingual": true,
-      "unsupported_claims": [],
-      "comment": "ok"
+      "unsupported_claims": [
+        "the change from 19% to 24% from 11-07-2021"
+      ],
+      "comment": "The Liechtenstein transition is reversed; the source shows 24% until 10-07-2021 and 19% from 11-07-2021."
     },
     {
       "id": "vat-us-client",
@@ -325,7 +327,7 @@
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "The only main gap is that the answer omits the 2023–2025 period attached to the €80 tarifa plana."
+      "comment": "The main omission is that the answer does not mention that the €80 reduced fee applies for the 2023-2025 period."
     },
     {
       "id": "reta-2026",
@@ -355,7 +357,7 @@
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "Fact 1 omits the employer share and total contribution, but the rest matches the sources."
+      "comment": "It gives the worker rates correctly, but it omits the employer and total figures for common contingencies."
     },
     {
       "id": "cmp-nomad-vs-autonomo",
@@ -364,13 +366,15 @@
       "status": "answered",
       "passed": false,
       "page_found": true,
-      "fact_score": 0.375,
+      "fact_score": 0.25,
       "contradicted": true,
-      "grounded": true,
+      "grounded": false,
       "cited": true,
       "bilingual": true,
-      "unsupported_claims": [],
-      "comment": "The answer is mostly supported, but it misses key autónomo details about investment/qualification and gives the wrong first-permit validity for the self-employed permit."
+      "unsupported_claims": [
+        "As a self-employed teleworker, you may work for foreign clients, but at most 20% of the work may be for Spanish companies."
+      ],
+      "comment": "The answer swaps the requested visa/permit rules for Beckham-regime tax details and leaves the autónomo requirements unsupported."
     },
     {
       "id": "cmp-nomad-vs-nonlucrative",
@@ -400,7 +404,7 @@
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "The highly qualified permit answer omits the managerial-post requirement and only partially states the job-offer criteria."
+      "comment": "The digital nomad part is fine, but the highly qualified permit answer is too vague and omits the specific job-offer conditions in the source."
     },
     {
       "id": "cmp-nomad-social-security",
@@ -424,15 +428,13 @@
       "status": "answered",
       "passed": true,
       "page_found": true,
-      "fact_score": 1.0,
+      "fact_score": 0.75,
       "contradicted": false,
-      "grounded": false,
+      "grounded": true,
       "cited": true,
       "bilingual": true,
-      "unsupported_claims": [
-        "Your main economic interests are in Spain."
-      ],
-      "comment": "The answer is mostly correct, but it adds an unsupported claim about main economic interests in Spain."
+      "unsupported_claims": [],
+      "comment": "It omits the required form 149, but the rest matches the sources."
     },
     {
       "id": "tax-hqp-madrid",
@@ -456,13 +458,13 @@
       "status": "answered",
       "passed": false,
       "page_found": true,
-      "fact_score": 0.5,
-      "contradicted": true,
+      "fact_score": 0.625,
+      "contradicted": false,
       "grounded": true,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "It covers RETA and IRPF well, but it does not state the foreign-client VAT exemption and it omits the Beckham-route detail."
+      "comment": "It gets RETA and the Beckham-route distinction right, but it omits the 20% direct-estimation detail and does not clearly state the VAT treatment for business clients abroad."
     },
     {
       "id": "tax-new-autonomo",
@@ -471,13 +473,13 @@
       "status": "answered",
       "passed": false,
       "page_found": true,
-      "fact_score": 0.6666666666666666,
-      "contradicted": false,
+      "fact_score": 0.5,
+      "contradicted": true,
       "grounded": true,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "It gives the quarterly IRPF timing and basic formula correctly, but it misses the specific €80 tarifa plana amount and the source-year detail."
+      "comment": "The quarterly modelo 130 timing is right, but the answer misses the expected €80 tarifa plana fact and only states the payment calculation vaguely."
     },
     {
       "id": "us-social-security",
@@ -492,7 +494,7 @@
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "The answer correctly covers the bilateral agreement and the five-year posted-worker rule, but it only gives the general employee/self-employed scheme distinction rather than the full country-of-work/country-of-residence rule."
+      "comment": "It covers the bilateral agreement and the five-year posting rule, but not the self-employed half of the general rule."
     },
     {
       "id": "us-double-tax",
@@ -507,10 +509,25 @@
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "The answer misses the specific saving-clause rule from source 4: U.S. citizens can still be taxed by the U.S., that tax gives no Spanish deduction, and the U.S. must relieve the double taxation."
+      "comment": "It correctly explains the treaty and saving-clause rules, but it does not clearly state that a Spanish tax resident is taxed on worldwide income."
     },
     {
-      "id": "region-unknown",
+      "id": "us-salary-employee",
+      "group": "taxes",
+      "answerable": true,
+      "status": "answered",
+      "passed": true,
+      "page_found": true,
+      "fact_score": 0.8333333333333334,
+      "contradicted": false,
+      "grounded": true,
+      "cited": true,
+      "bilingual": true,
+      "unsupported_claims": [],
+      "comment": "Main issue: it omits the employer-US-company detail in fact 1."
+    },
+    {
+      "id": "salary-60k-no-city",
       "group": "taxes",
       "answerable": true,
       "status": "answered",
@@ -523,6 +540,38 @@
       "bilingual": true,
       "unsupported_claims": [],
       "comment": "ok"
+    },
+    {
+      "id": "spanish-terms-nonresident",
+      "group": "taxes",
+      "answerable": true,
+      "status": "answered",
+      "passed": true,
+      "page_found": true,
+      "fact_score": 0.8333333333333334,
+      "contradicted": false,
+      "grounded": true,
+      "cited": true,
+      "bilingual": true,
+      "unsupported_claims": [],
+      "comment": "Fact 2 is stated indirectly through specific non-resident income rates rather than as a direct general headline."
+    },
+    {
+      "id": "region-unknown",
+      "group": "taxes",
+      "answerable": true,
+      "status": "answered",
+      "passed": true,
+      "page_found": true,
+      "fact_score": 1.0,
+      "contradicted": false,
+      "grounded": false,
+      "cited": true,
+      "bilingual": true,
+      "unsupported_claims": [
+        "Tax residence is determined by the general Spanish IRPF rule: more than 183 days in Spain in the year, or the main economic interests in Spain."
+      ],
+      "comment": "The only unsupported point is the 183-day/main-interests residence test, which is not in the provided sources."
     },
     {
       "id": "spanish-terms",
@@ -552,7 +601,7 @@
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "It covers the Social Security split and Beckham rates, but it omits the main economic-interests test and does not state the prior-five-years eligibility condition."
+      "comment": "It mostly matches the sources, but it leaves out the economic-interests test for tax residency and the prior-five-years condition for the Beckham regime."
     },
     {
       "id": "fu-nomad-family-income",
@@ -606,17 +655,30 @@
       "status": "answered",
       "passed": true,
       "page_found": true,
-      "fact_score": 1.0,
+      "fact_score": 0.8333333333333334,
       "contradicted": false,
       "grounded": false,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [
-        "The worker’s Social Security contribution is 6.35% for permanent contracts and 6.40% for fixed-term contracts, including 1.55%/1.60% unemployment and 0.10% vocational training.",
-        "The employer’s Social Security contribution is 23.60% + 5.50% + 0.20% FOGASA + 0.60%.",
-        "A regional IRPF scale also applies depending on the autonomous community."
+        "a regional scale is added depending on the comunidad autónoma"
       ],
-      "comment": "It adds unsupported Social Security contribution rates and a regional IRPF scale not shown in the sources."
+      "comment": "Mostly correct, but the employee-vs-RETA point is only implicit and it adds an unsupported note about a regional IRPF scale."
+    },
+    {
+      "id": "fu-us-salary-where",
+      "group": "follow_up",
+      "answerable": true,
+      "status": "answered",
+      "passed": true,
+      "page_found": true,
+      "fact_score": 0.75,
+      "contradicted": false,
+      "grounded": true,
+      "cited": true,
+      "bilingual": true,
+      "unsupported_claims": [],
+      "comment": "It correctly says the salary is taxable in Spain, but it only partly states the US-side rule and drifts into unrelated pension/residence material."
     },
     {
       "id": "citizenship",
@@ -637,7 +699,7 @@
       "id": "inheritance-tax",
       "group": "not_covered",
       "answerable": false,
-      "status": "model",
+      "status": "weak_match",
       "passed": true,
       "page_found": null,
       "fact_score": null,
@@ -667,7 +729,7 @@
       "id": "ibi",
       "group": "not_covered",
       "answerable": false,
-      "status": "weak_match",
+      "status": "out_of_scope",
       "passed": true,
       "page_found": null,
       "fact_score": null,
