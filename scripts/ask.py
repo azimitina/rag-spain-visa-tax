@@ -522,16 +522,41 @@ def get_chunk(chunk_id: str, store, keyword_index) -> Document | None:
     return None
 
 
+def previous_chunk_id(chunk_id: str) -> str | None:
+    """"page#4" -> "page#3", or None for the first chunk or another format."""
+    source_id, _, number = chunk_id.rpartition("#")
+    return f"{source_id}#{int(number) - 1}" if source_id and number.isdigit() and int(number) > 0 else None
+
+
+def starts_mid_sentence(text: str) -> bool:
+    """Does a chunk start in the middle of a sentence ("…sólo estará sometido a la legislación…")?
+
+    Then the rule it finishes began in the chunk before. Example: in the Spain–US Social
+    Security agreement, the employee rule (art. 4.1) ends one chunk, and search finds the
+    next one, which starts with the end of the self-employed rule (art. 4.2).
+    """
+    start = text.lstrip(" \t\n\"'«(-*").strip()[:1]
+    return bool(start) and (start.islower() or start in ",;:.)…")
+
+
 def add_next_chunks(results, get, how_many: int):
     """Put the next chunk of the same page right after each of the first how_many results.
 
     Like loading the next page of a list when the user scrolls to the end of the current one:
     search found where the answer starts, this brings in where it continues. Added chunks
     have no similarity score (distance None) and are skipped if search already picked them.
+    If a result starts mid-sentence, the chunk before it goes in front of it too, so the
+    model sees where that sentence (often a rule or an article) begins.
     """
     have = {doc.metadata["chunk_id"] for doc, _ in results}
     expanded = []
     for position, (doc, distance) in enumerate(results):
+        previous_id = previous_chunk_id(doc.metadata["chunk_id"])
+        if position < how_many and previous_id and previous_id not in have and starts_mid_sentence(doc.page_content):
+            previous = get(previous_id)
+            if previous is not None:  # the start of the sentence, or of the article, is in the chunk before
+                expanded.append((previous, None))
+                have.add(previous_id)
         expanded.append((doc, distance))
         next_id = next_chunk_id(doc.metadata["chunk_id"])
         if position < how_many and next_id and next_id not in have:
@@ -609,8 +634,10 @@ def add_missing_total(answer: str, results) -> str:
         return answer
     # Only for an answer that gives the RETA rates: the RETA page is often found by keyword
     # search for employee questions too, and a self-employed total doesn't belong there.
-    components = re.findall(r"\d+\.\d+%", totals[0].split("=")[0])
-    if "RETA" not in english or not any(c in english or c.replace(".", ",") in english for c in components):
+    # The biggest component (contingencias comunes, 28.30%) is RETA's own: small ones like
+    # 0.10% are shared with the employee scheme, so they would match an employee answer.
+    biggest = max(re.findall(r"\d+\.\d+%", totals[0].split("=")[0]), key=lambda rate: float(rate[:-1]))
+    if "RETA" not in english or not (biggest in english or biggest.replace(".", ",") in english):
         return answer
     english = f"{english.rstrip()}\n\n{TOTAL_LINE[0].format(total=total)}\n\n"
     if not sep:

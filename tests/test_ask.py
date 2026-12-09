@@ -563,3 +563,23 @@ def test_the_reta_total_is_not_added_to_an_answer_that_doesnt_give_reta_rates():
     results = [(make_doc(f"{RETA_SOURCE}#0", RETA_SOURCE), None)]  # found by keyword search
     employee = "## English\nAs an employee you are in the Régimen General [1].\n\n## Español\nRégimen General [1]."
     assert add_missing_total(employee, results) == employee
+
+
+def test_a_chunk_that_starts_mid_sentence_gets_the_chunk_before_it():
+    from ask import add_next_chunks, starts_mid_sentence
+    before = Document(page_content="Artículo 4. 1. El trabajador por cuenta ajena ...", metadata={"chunk_id": "ss#14", "source_id": "ss"})
+    found = Document(page_content="…sólo estará sometido a la legislación del Estado en cuyo territorio reside.", metadata={"chunk_id": "ss#15", "source_id": "ss"})
+    chunks = {"ss#14": before, "ss#15": found}
+    expanded = add_next_chunks([(found, 0.2)], chunks.get, how_many=1)
+    assert [doc.metadata["chunk_id"] for doc, _ in expanded] == ["ss#14", "ss#15"]
+    assert starts_mid_sentence("sólo estará sometido")
+    assert not starts_mid_sentence("Artículo 5. Trabajadores desplazados")
+
+
+def test_the_reta_total_is_not_added_because_of_a_rate_shared_with_employees():
+    from ask import add_missing_total
+    from rate_totals import RETA_SOURCE
+    results = [(make_doc(f"{RETA_SOURCE}#0", RETA_SOURCE), None)]
+    employee = ("## English\nYou pay 6.35% plus 0.10% vocational training; self-employed workers go to RETA instead [1]."
+                "\n\n## Español\nPagas el 6,35 % [1].")
+    assert add_missing_total(employee, results) == employee
