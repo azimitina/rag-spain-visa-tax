@@ -480,6 +480,36 @@
       "comment": "The answer is broadly supported, but it leaves out the €80/month figure and the 2023-2025 scope for the tarifa plana."
     },
     {
+      "id": "us-social-security",
+      "group": "taxes",
+      "answerable": true,
+      "status": "answered",
+      "passed": true,
+      "page_found": true,
+      "fact_score": 0.8333333333333334,
+      "contradicted": false,
+      "grounded": true,
+      "cited": true,
+      "bilingual": true,
+      "unsupported_claims": [],
+      "comment": "The answer is mostly supported, but it only partially states the general rule because it omits the self-employed rule and frames the employee rule differently."
+    },
+    {
+      "id": "us-double-tax",
+      "group": "taxes",
+      "answerable": true,
+      "status": "answered",
+      "passed": true,
+      "page_found": true,
+      "fact_score": 1.0,
+      "contradicted": false,
+      "grounded": true,
+      "cited": true,
+      "bilingual": true,
+      "unsupported_claims": [],
+      "comment": "ok"
+    },
+    {
       "id": "fu-nomad-taxes",
       "group": "follow_up",
       "answerable": true,
@@ -540,6 +570,21 @@
       "bilingual": true,
       "unsupported_claims": [],
       "comment": "ok"
+    },
+    {
+      "id": "fu-us-employee-taxes",
+      "group": "follow_up",
+      "answerable": true,
+      "status": "answered",
+      "passed": false,
+      "page_found": true,
+      "fact_score": 0.5,
+      "contradicted": false,
+      "grounded": true,
+      "cited": true,
+      "bilingual": true,
+      "unsupported_claims": [],
+      "comment": "Partly answers the Beckham regime and Social Security side, but it omits the five-year non-residence شرط and the ordinary IRPF/183-day fallback."
     },
     {
       "id": "citizenship",
