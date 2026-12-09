@@ -241,7 +241,7 @@ Rates, thresholds and manuals change every year, and the app only knows what was
 | A page changed | Each page is downloaded again and its text compared with a fingerprint (a hash) saved in `data/source_fingerprints.json` when the index was built. |
 | A hand-saved file is old | Files in `data/manual/` saved in an earlier year, or named after one (`...-cotizacion-2026` in 2027), are flagged. The new Seguridad Social rates usually come out in January or February. |
 
-A GitHub Action (`.github/workflows/freshness.yml`) runs it on the 1st of every month (or on demand from the Actions tab) and opens an issue, "Official sources to update", listing what changed. It's free: public repos get GitHub Actions at no cost.
+A GitHub Action (`.github/workflows/freshness.yml`) runs it on the 1st of every month (or on demand from the Actions tab) and opens an issue, "Official sources to update", listing what changed. It's free: public repos get GitHub Actions at no cost. A page that can't be downloaded (the UGE entrepreneurs page blocks GitHub's servers) is listed in the issue but doesn't open one on its own.
 
 To act on the issue:
 

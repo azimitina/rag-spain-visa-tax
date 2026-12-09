@@ -58,8 +58,13 @@ class Finding:
 
 
 def fingerprint(text: str) -> str:
-    """A short hash of the text, ignoring differences in spacing."""
-    normalised = " ".join(text.split())
+    """A short hash of the text, ignoring all whitespace.
+
+    Spaces are left out completely, not just collapsed: a newer pypdf version read the same
+    BOE PDF with one extra space ("________ 9697"), which is a false "page changed". Words,
+    numbers and punctuation still count, so a real change to a rate or a rule is caught.
+    """
+    normalised = re.sub(r"\s+", "", text)
     return hashlib.sha256(normalised.encode("utf-8")).hexdigest()[:16]
 
 
@@ -149,6 +154,11 @@ def fingerprints_from_raw(raw_dir: Path = RAW_DIR) -> dict[str, str]:
     return {path.stem: fingerprint(read_saved_file(path)[1]) for path in sorted(raw_dir.glob("*.txt"))}
 
 
+def stale(findings: list[Finding]) -> bool:
+    """Is anything actually out of date (not just a page that couldn't be downloaded)?"""
+    return any(f.kind != "download failed" for f in findings)
+
+
 def report(findings: list[Finding], today: date | None = None) -> str:
     today = today or date.today()
     if not findings:
@@ -190,7 +200,10 @@ def main() -> None:
     print(text)
     if args.report:
         Path(args.report).write_text(text + "\n", encoding="utf-8")
-    sys.exit(1 if findings else 0)  # like a failing test: something needs a look
+    # Like a failing test: something needs a look. A page that couldn't be downloaded alone
+    # doesn't count (one UGE page blocks GitHub's servers every time), so it can't keep an
+    # issue open on its own; it's still listed whenever there is a real finding.
+    sys.exit(1 if stale(findings) else 0)
 
 
 if __name__ == "__main__":

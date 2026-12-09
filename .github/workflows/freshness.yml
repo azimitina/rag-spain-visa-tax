@@ -23,6 +23,25 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
+      # inclusion.gob.es sends an incomplete certificate chain (the intermediate certificate
+      # is missing). macOS and browsers fetch it themselves; Linux doesn't, so every visa page
+      # failed with CERTIFICATE_VERIFY_FAILED. We fetch the intermediate from the address the
+      # site's own certificate names, add it only if it verifies against the system's trusted
+      # roots, and keep full HTTPS checking on.
+      - name: Complete inclusion.gob.es's certificate chain
+        run: |
+          leaf=$(echo | openssl s_client -connect inclusion.gob.es:443 -servername inclusion.gob.es 2>/dev/null | openssl x509)
+          url=$(echo "$leaf" | openssl x509 -noout -ext authorityInfoAccess | grep -o 'CA Issuers - URI:[^ ]*' | head -1 | sed 's/CA Issuers - URI://')
+          echo "Intermediate certificate: $url"
+          curl -fsSL "$url" -o intermediate.der
+          openssl x509 -inform DER -in intermediate.der -out intermediate.pem 2>/dev/null || cp intermediate.der intermediate.pem
+          if openssl verify -CAfile /etc/ssl/certs/ca-certificates.crt intermediate.pem; then
+            sudo cp intermediate.pem /usr/local/share/ca-certificates/inclusion-gob-es-intermediate.crt
+            sudo update-ca-certificates
+          else
+            echo "The intermediate certificate didn't verify; leaving the trust store unchanged."
+          fi
+        continue-on-error: true
       - name: Check the sources
         id: check
         run: python scripts/check_freshness.py --report freshness-report.md
