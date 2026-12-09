@@ -536,3 +536,22 @@ def test_an_employee_asking_about_rates_also_gets_the_beckham_scale():
 def test_the_sources_you_provided_counts_as_a_decline():
     from ask import model_said_dont_know
     assert model_said_dont_know("## English\nThe sources you provided do not include the wealth tax rates.\n\n## Español\nNo.")
+
+
+def test_a_reta_answer_without_the_total_gets_the_calculated_one():
+    from ask import add_missing_total
+    from rate_totals import RETA_SOURCE
+    results = [(make_doc(f"{RETA_SOURCE}#0", RETA_SOURCE), 0.2)]
+    answer = "## English\nRates: 28.30% + 1.30% ... [1]\n\n## Español\nTipos: 28,30 % ... [1]"
+    english, spanish = add_missing_total(answer, results).split("## Español")
+    assert "Total RETA contribution rate (calculated by the app): 31.50%" in english
+    assert "31,50" in spanish
+    with_total = "## English\nThe total is 31.50% [1].\n\n## Español\nEl total es 31,50 % [1]."
+    assert add_missing_total(with_total, results) == with_total
+    assert add_missing_total(answer, [(make_doc("x#0", "other"), 0.2)]) == answer
+
+
+def test_social_security_agreements_get_the_general_rule_first():
+    from ask import REWRITE_PROMPT, SYSTEM_PROMPT
+    assert "legislación aplicable trabajador por cuenta ajena empleado en el territorio" in REWRITE_PROMPT
+    assert "Always give that general rule first" in SYSTEM_PROMPT

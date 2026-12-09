@@ -47,3 +47,10 @@ def test_only_the_english_part_changes():
     english, spanish = explain_spanish_terms(answer).split("## Español")
     assert "modelo 149 (the form" in english
     assert spanish == "\nUsa el modelo 149 [1]."
+
+
+def test_reta_terms_get_english():
+    english = explain_terms("Your base de cotización in tramo 1 of the tabla reducida.")
+    assert "base de cotización (the amount" in english
+    assert "tramo 1 (income band)" in english
+    assert "tabla reducida (the reduced table" in english
