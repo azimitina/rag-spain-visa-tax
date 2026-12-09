@@ -430,3 +430,26 @@ def test_add_next_chunks_skips_chunks_already_picked_or_missing():
     expanded = add_next_chunks(results, chunks.get, how_many=5)  # p#3 doesn't exist
     assert [d.metadata["chunk_id"] for d, _ in expanded] == ["p#1", "p#2"]
     assert add_next_chunks(results, chunks.get, how_many=0) == results
+
+
+def test_system_prompt_always_gives_the_ordinary_irpf_fallback_next_to_beckham():
+    from ask import SYSTEM_PROMPT
+    assert "always say what applies otherwise" in SYSTEM_PROMPT
+    assert "highly qualified professional, EU Blue Card" in SYSTEM_PROMPT
+
+
+def test_system_prompt_keeps_agreement_rules_for_employees_and_self_employed_apart():
+    from ask import SYSTEM_PROMPT
+    assert "never apply the self-employed article to an employee" in SYSTEM_PROMPT
+
+
+def test_city_question_is_added_only_when_no_region_was_searched():
+    from ask import CITY_QUESTION, add_city_question, region_unknown
+    state = "tax: escala general estatal del IRPF tipos por tramos de base liquidable"
+    assert region_unknown([state])
+    assert not region_unknown([state, "tax: escala autonómica del IRPF de Cataluña"])
+    assert not region_unknown(["tax: modelo 130"])
+    answer = add_city_question("## English\nState scale [1].\n\n## Español\nEscala estatal [1].")
+    english, spanish = answer.split("## Español")
+    assert english.rstrip().endswith(CITY_QUESTION[0])
+    assert spanish.rstrip().endswith(CITY_QUESTION[1])

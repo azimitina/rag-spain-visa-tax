@@ -443,6 +443,33 @@
       ]
     },
     {
+      "id": "region-unknown",
+      "group": "taxes",
+      "question": "What income tax rates would I pay in Spain as an employee?",
+      "sources": [
+        "tax-irpf-escala-general-estatal",
+        "tax-irpf-escala-autonomica"
+      ],
+      "facts": [
+        "Ordinary income tax (IRPF) for a resident uses the state scale, from 9.5% on the first €12,450 up to 24.5% above €300,000.",
+        "A regional scale (escala autonómica) is added on top, which depends on the comunidad autónoma where the person lives.",
+        "Since the region isn't given, the answer asks which city or region the person lives in (or will live in) to show that scale, rather than saying the sources lack the regional scales."
+      ]
+    },
+    {
+      "id": "spanish-terms",
+      "group": "taxes",
+      "question": "I'll be an employee in Spain. Which Social Security regime would I be in, and which form do I use to opt into the Beckham regime?",
+      "sources": [
+        "tax-seg-social-regimen-general-cotizacion-2026",
+        "tax-modelo-149-beckham"
+      ],
+      "facts": [
+        "Employees are in the Régimen General, and the English answer explains that term in English (the general Social Security scheme for employees).",
+        "The Beckham regime is opted into with modelo 149, and the English answer explains in English what that form is."
+      ]
+    },
+    {
       "id": "fu-nomad-taxes",
       "group": "follow_up",
       "history": [
