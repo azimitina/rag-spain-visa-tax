@@ -432,6 +432,12 @@
         "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/folletos/folletos-residentes-rentas-extranjeras/estados-unidos.html"
     },
     {
+        "id": "tax-convenio-doble-imposicion-estados-unidos",
+        "area": "tax",
+        "title": "Convenio entre España y los Estados Unidos de América para evitar la doble imposición respecto de los impuestos sobre la renta, de 22 de febrero de 1990 (texto consolidado, BOE)",
+        "url": "https://www.boe.es/buscar/act.php?id=BOE-A-1990-30940"
+    },
+    {
         "id": "tax-irpf-deduccion-doble-imposicion-internacional",
         "area": "tax",
         "title": "IRPF 2025: deducción por doble imposición internacional (rentas obtenidas y gravadas en el extranjero)",

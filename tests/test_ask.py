@@ -338,8 +338,9 @@ def test_system_prompt_leaves_arithmetic_to_the_code():
 
 def test_system_prompt_asks_for_the_city_instead_of_implying_a_gap():
     from ask import SYSTEM_PROMPT
-    assert "Tell me which city you'll live in" in SYSTEM_PROMPT
-    assert "never say the sources lack the regional scales" in SYSTEM_PROMPT
+    assert "Don't ask for the city yourself" in SYSTEM_PROMPT  # the app adds CITY_QUESTION
+    assert "never write that the sources give scales for some regions" in SYSTEM_PROMPT
+    assert "Never say the sources lack the regional scales" in SYSTEM_PROMPT
 
 
 def test_system_prompt_explains_spanish_terms_in_parentheses():
@@ -453,3 +454,50 @@ def test_city_question_is_added_only_when_no_region_was_searched():
     english, spanish = answer.split("## Español")
     assert english.rstrip().endswith(CITY_QUESTION[0])
     assert spanish.rstrip().endswith(CITY_QUESTION[1])
+
+
+def test_city_question_is_asked_once_even_if_the_model_asked_too():
+    from ask import CITY_QUESTION, add_city_question
+    answer = add_city_question(
+        "## English\nState scale [1]. A regional scale is added depending on which region you live in. "
+        "If you tell me your city, I can show that region's scale.\n\n"
+        "## Español\nEscala estatal [1].\n¿En qué ciudad vas a vivir?"
+    )
+    english, spanish = answer.split("## Español")
+    assert "If you tell me your city" not in english
+    assert "depending on which region you live in." in english  # the plain statement stays
+    assert english.count("city") == 1 and english.rstrip().endswith(CITY_QUESTION[0])
+    assert "¿En qué ciudad" not in spanish and spanish.rstrip().endswith(CITY_QUESTION[1])
+
+
+def test_removing_the_city_question_keeps_ordinary_sentences():
+    from ask import remove_own_city_question
+    text = "The sources say the regional scale depends on the comunidad autónoma [2]."
+    assert remove_own_city_question(text) == text
+
+
+def test_retrieve_leaves_out_single_region_scales_when_no_region_was_named():
+    state = make_doc("state#0", "tax-irpf-escala-general-estatal")
+    overview = make_doc("overview#0", "tax-irpf-escala-autonomica")
+    valencia = make_doc("valencia#0", "tax-irpf-escala-autonomica-valenciana")
+    hits = [(state, 0.2), (valencia, 0.3), (overview, 0.35)]
+
+    results = retrieve("english", ["escala general estatal"], FakeStore({"english": [], "escala general estatal": hits}))
+    assert [doc.metadata["chunk_id"] for doc, _ in results] == ["state#0", "overview#0"]
+
+    with_region = ["escala general estatal", "escala autonómica del IRPF de Comunitat Valenciana"]
+    store = FakeStore({"english": [], with_region[0]: hits, with_region[1]: [(valencia, 0.1)]})
+    assert "valencia#0" in [doc.metadata["chunk_id"] for doc, _ in retrieve("english", with_region, store)]
+
+
+def test_rewrite_prompt_searches_the_treaty_article_for_employee_pay():
+    from ask import REWRITE_PROMPT
+    assert "sueldos salarios y remuneraciones por razón de un empleo" in REWRITE_PROMPT
+
+
+def test_us_tax_treaty_is_a_source():
+    import json
+    from pathlib import Path
+    sources = json.loads((Path(__file__).resolve().parent.parent / "data" / "sources.json").read_text(encoding="utf-8"))
+    treaty = next(s for s in sources if s["id"] == "tax-convenio-doble-imposicion-estados-unidos")
+    assert treaty["area"] == "tax" and "BOE-A-1990-30940" in treaty["url"]

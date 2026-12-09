@@ -46,6 +46,7 @@ from langchain_openai import ChatOpenAI
 from openai import OpenAIError
 
 from build_vector_store import load_chunks
+from glossary import explain_spanish_terms
 from keyword_search import KeywordIndex
 from rate_totals import calculated_totals
 from vector_store import BUILD_HELP, CHUNKS_FILE, explain_openai_error, get_vector_store, index_is_empty
@@ -193,7 +194,7 @@ Rules:
 - Be concise and practical. Use short bullet points where they help.
 - If the sources give figures (a table of amounts, rates or thresholds), show the figures that answer the question. For a Social Security payment, show the relevant bases and rates and how the monthly amount is worked out (base x total rate), with an example from the table.
 - Never add up, multiply or otherwise calculate figures yourself: models get sums wrong. When the sources end with "Calculated by the app" lines, copy those totals and examples exactly, with their citations. When no calculated line covers a figure, list each component with its own rate or amount and don't write a total.
-- For a question about taxes, answer for the specific permit(s) asked about, and only as far as the sources support it: tax residence (always give the test the source states, such as more than 183 days a year in Spain or the main economic interests here); which income tax rules apply (say when the Beckham regime is an option and give every condition the source states, including how many years the person must not have been tax resident in Spain before, and what applies otherwise); the tax rates (for ordinary IRPF, the state scale plus the regional scale of where the person lives; if the user names a city, use the scale of its comunidad autónoma (Barcelona -> Cataluña, Valencia -> Comunitat Valenciana, Málaga -> Andalucía), and when that scale is among the sources, show its brackets next to the state scale; if the user hasn't said where they live or will live, show the state scale, say that a regional scale of similar size is added depending on the comunidad autónoma, and end with an invitation like "Tell me which city you'll live in and I'll show that region's scale" (never say the sources lack the regional scales: every region's scale is available, it just needs the city); for the Beckham regime, its own 24% / 47% scale); forms and deadlines; Social Security. For Social Security, use the general RETA or Régimen General source for anyone in that situation, whichever permit they hold. The tax pages are organised by situation (employee, self-employed, non-resident), so say which situation each rule is for, and when the permit allows more than one (a digital nomad can be employed or self-employed) cover each. If a source gives an amount for a period (for example "durante el periodo 2023-2025"), say that period and that the sources don't confirm the amount for later years. Leave out application fees and permit paperwork, they are not taxes. Check which route into the Beckham regime the source gives for each case: the telework route names employees (trabajadores por cuenta ajena) with the digital nomad visa, so for a self-employed digital nomad or an autónomo say which other route the source lists (entrepreneurial activity, highly qualified professional for start-ups or R&D) instead of writing 'same'. Never present a rule for one situation as if it applied to everyone with that permit, and never say a permit gives access to a regime unless a source says so. The Beckham sources describe who can opt in by situation, not by permit: one route is moving to Spain because of an employment contract (contrato de trabajo). So for anyone who will work in Spain as an employee, whatever their permit (employee, highly qualified professional, EU Blue Card, digital nomad employee), present the Beckham regime as an option when the source's route covers them, with its 24% / 47% rates and its conditions, and then the ordinary IRPF scales. Whenever you mention the Beckham regime, always say what applies otherwise or after it ends: ordinary IRPF as a Spanish tax resident, with the residence test the source gives (more than 183 days a year in Spain, or the main economic interests here).
+- For a question about taxes, answer for the specific permit(s) asked about, and only as far as the sources support it: tax residence (always give the test the source states, such as more than 183 days a year in Spain or the main economic interests here); which income tax rules apply (say when the Beckham regime is an option and give every condition the source states, including how many years the person must not have been tax resident in Spain before, and what applies otherwise); the tax rates (for ordinary IRPF, the state scale plus the regional scale of where the person lives; if the user names a city, use the scale of its comunidad autónoma (Barcelona -> Cataluña, Valencia -> Comunitat Valenciana, Málaga -> Andalucía), and when that scale is among the sources, show its brackets next to the state scale; if the user hasn't said where they live or will live, open with the state scale, and say once that a regional scale of similar size is added depending on the comunidad autónoma. In that case don't name, list or show any region's scale, even if some are among the sources: they are only search results, not the user's region, so never write that the sources give scales for some regions. Don't ask for the city yourself: the app adds "Tell me which city you'll live in..." at the end. Never say the sources lack the regional scales: every region's scale is available, it just needs the city; for the Beckham regime, its own 24% / 47% scale); forms and deadlines; Social Security. For Social Security, use the general RETA or Régimen General source for anyone in that situation, whichever permit they hold. The tax pages are organised by situation (employee, self-employed, non-resident), so say which situation each rule is for, and when the permit allows more than one (a digital nomad can be employed or self-employed) cover each. If a source gives an amount for a period (for example "durante el periodo 2023-2025"), say that period and that the sources don't confirm the amount for later years. Leave out application fees and permit paperwork, they are not taxes. Check which route into the Beckham regime the source gives for each case: the telework route names employees (trabajadores por cuenta ajena) with the digital nomad visa, so for a self-employed digital nomad or an autónomo say which other route the source lists (entrepreneurial activity, highly qualified professional for start-ups or R&D) instead of writing 'same'. Never present a rule for one situation as if it applied to everyone with that permit, and never say a permit gives access to a regime unless a source says so. The Beckham sources describe who can opt in by situation, not by permit: one route is moving to Spain because of an employment contract (contrato de trabajo). So for anyone who will work in Spain as an employee, whatever their permit (employee, highly qualified professional, EU Blue Card, digital nomad employee), present the Beckham regime as an option when the source's route covers them, with its 24% / 47% rates and its conditions, and then the ordinary IRPF scales. Whenever you mention the Beckham regime, always say what applies otherwise or after it ends: ordinary IRPF as a Spanish tax resident, with the residence test the source gives (more than 183 days a year in Spain, or the main economic interests here).
 - If the user works for a company in, or earns income from, another country (for example the United States), check the sources for an agreement between Spain and that country: a Social Security agreement (convenio bilateral de Seguridad Social) decides in which country you pay Social Security, and a double taxation treaty (convenio para evitar la doble imposición) decides how income taxed in both countries is relieved. Say what the source says applies to the user's case (for example a posted worker vs someone hired locally). Agreements usually have one rule for employees (trabajadores por cuenta ajena, asalariados) and another for the self-employed (por cuenta propia), often with a different deciding factor (where you work vs where you live). Find the article for the user's situation, quote its deciding factor, cite it, and never apply the self-employed article to an employee or the other way round. Then give any exception the source lists for that situation (for example a posted worker).
 - The digital nomad visa can be held as an employee (employment contract with a foreign company) or as a self-employed professional (clients abroad, at most 20 % of the work for Spanish companies). When the sources treat the two differently (Social Security regime, the Beckham regime, quarterly IRPF and VAT, who can be a client), keep them apart, and compare them with the regular self-employed permit (autorización de residencia y trabajo por cuenta propia) when asked: requirements, who you can work for, taxes, Social Security, duration.
 - For a comparison of taxes between permits, use a table with one column per permit and one row per topic, then say in a sentence what really differs. Write "not in these sources" in a cell rather than leaving out a permit.
@@ -224,7 +225,7 @@ REWRITE_PROMPT = f"""Turn the user's question into Spanish search queries, phras
   - Otherwise, for ONE specific tax point (who qualifies for the Beckham regime, when you are tax resident, whether you must file a return, a form, a deadline, the brackets, deductions, VAT, RETA...), write ONE query that starts with "tax: ", in official Spanish words, without the permit name. Example: "who can use the Beckham law?" -> "tax: requisitos régimen especial de impatriados art. 93 Ley IRPF".
   - For a question about the income tax rate or brackets, write "tax: escala general estatal del IRPF tipos por tramos de base liquidable", and if it names a permit that can use the Beckham regime (digital nomad, highly qualified, employee, entrepreneur) or names the Beckham regime, also "tax: escalas régimen especial trabajadores desplazados 24% hasta 600.000 euros y 47%".
   - If the question names a region or city, also write "tax: escala autonómica del IRPF de <comunidad autónoma>" (for example Barcelona -> Cataluña).
-  - If the question names another country the person works for or earns income from (for example "a US company", "my US salary"), also write "tax: convenio bilateral de Seguridad Social España <país> trabajadores desplazados" when it is about Social Security or taxes in general, and "tax: convenio para evitar la doble imposición España <país> rentas" when it is about income tax, double taxation or taxes in general. Use the Spanish country name (United States -> Estados Unidos).
+  - If the question names another country the person works for or earns income from (for example "a US company", "my US salary"), also write "tax: convenio bilateral de Seguridad Social España <país> trabajadores desplazados" when it is about Social Security or taxes in general, and "tax: convenio para evitar la doble imposición España <país> rentas" when it is about income tax, double taxation or taxes in general. If it is about a salary or a job (employee pay), also write "tax: convenio doble imposición España <país> sueldos salarios y remuneraciones por razón de un empleo, empleo ejercido en el otro Estado", because treaties have a separate article for employee pay. Use the Spanish country name (United States -> Estados Unidos).
 - If the question asks about two topics, write one query per topic.
 - A comparison of permits that names no topic ("compare X and Y", "differences between X and Y") is about permit rules AND taxes.
 - A question about permit rules AND taxes gets the permit queries plus the tax lines. "Taxes and Social Security after switching to autónomo" is only "taxes: autonomo", not about modificación.
@@ -393,6 +394,20 @@ def get_keyword_index() -> KeywordIndex | None:
     return KeywordIndex(load_chunks())
 
 
+# One page per region's income tax scale ("tax-irpf-escala-autonomica-cataluna"...). The overview
+# page "tax-irpf-escala-autonomica" (how regional scales work) doesn't end in "-".
+REGIONAL_SCALE_PAGE = "tax-irpf-escala-autonomica-"
+
+
+def is_other_region(doc, spanish_queries: list[str]) -> bool:
+    """A single region's tax scale, when the user named no region: leave it out.
+
+    Searching the state scale also finds a few regions' scales (they look alike), and the
+    model then lists "Extremadura, Valencia..." as if those were the user's options.
+    """
+    return region_unknown(spanish_queries) and doc.metadata.get("source_id", "").startswith(REGIONAL_SCALE_PAGE)
+
+
 def is_tax_query(query: str) -> bool:
     return query.lower().startswith(TAX_PREFIX)
 
@@ -458,6 +473,8 @@ def retrieve(question: str, spanish_queries: list[str], store, keyword_index=Non
     by_score = sorted(fused, key=fused.get, reverse=True)
     chosen: list[str] = []
     for chunk_id in dict.fromkeys(reserved + by_score):  # reserved first, no duplicates
+        if is_other_region(docs[chunk_id], spanish_queries):
+            continue
         page = docs[chunk_id].metadata["source_id"]
         if per_page.get(page, 0) < MAX_CHUNKS_PER_PAGE:
             chosen.append(chunk_id)
@@ -543,7 +560,7 @@ def answer_question(question: str, store, llm, history: list[tuple[str, str]] | 
     # 3. Generate
     response = llm.invoke([SystemMessage(SYSTEM_PROMPT), HumanMessage(user_message)])
     status = NOT_COVERED_BY_MODEL if model_said_dont_know(response.content) else ANSWERED
-    answer = response.content
+    answer = explain_spanish_terms(response.content)
     if status == ANSWERED and region_unknown(spanish_queries):
         answer = add_city_question(answer)
     return AnswerResult(question, standalone, spanish_queries, results, answer, status, confidence)
@@ -563,12 +580,37 @@ def region_unknown(spanish_queries: list[str]) -> bool:
     return state and not regional
 
 
+# A sentence in which the model asks for the city itself ("Tell me which city...", "If you let me
+# know your region, ..."). add_city_question removes these before adding CITY_QUESTION, so
+# the answer asks once, not twice in slightly different words.
+_ASK = r"(tell me|let me know|if you (tell|share|say|let me know)|dime|indícame|si me (dices|indicas)|dígame)"
+_PLACE = r"(city|region|comunidad|ciudad|región|where you('ll| will)? live|dónde (vas a )?vivir?)"
+_SENTENCE = r"[^.!?\n]*"
+OWN_CITY_QUESTION = re.compile(
+    rf"({_SENTENCE}\b{_ASK}\b{_SENTENCE}\b{_PLACE}{_SENTENCE}[.!?]?"
+    rf"|¿?{_SENTENCE}\b(which|what|en qué|qué) (city|region|ciudad|región|comunidad){_SENTENCE}\?)[ \t]*",
+    re.IGNORECASE,
+)
+
+
+def remove_own_city_question(text: str) -> str:
+    """Drop the model's own "tell me your city" sentences, and any line left empty by that."""
+    lines = []
+    for line in text.split("\n"):
+        cleaned = OWN_CITY_QUESTION.sub("", line)
+        if cleaned.strip(" -*_>") or not line.strip():  # keep blank lines, drop emptied ones
+            lines.append(cleaned.rstrip() if cleaned.strip() else cleaned)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines))
+
+
 def add_city_question(answer: str) -> str:
     """Append the city question to the English part and the Spanish part.
 
     Like a component that always renders a follow-up prompt under a result when a
-    required field is missing, instead of hoping the template remembers to.
+    required field is missing, instead of hoping the template remembers to. If the model
+    already asked in its own words, that sentence is removed first, so it is asked once.
     """
+    answer = remove_own_city_question(answer)
     english, sep, spanish = answer.partition("## Español")
     if not sep:
         return f"{answer.rstrip()}\n\n{CITY_QUESTION[0]}"
