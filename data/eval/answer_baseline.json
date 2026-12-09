@@ -2,11 +2,11 @@
   "model": "gpt-5.4-mini",
   "judge": "gpt-5.4-mini",
   "summary": {
-    "facts": 0.8690476190476191,
-    "correct": 0.7714285714285715,
-    "grounded": 0.9428571428571428,
+    "facts": 0.8514957264957266,
+    "correct": 0.7692307692307693,
+    "grounded": 0.9487179487179487,
     "cited": 1.0,
-    "bilingual": 1.0,
+    "bilingual": 0.9743589743589743,
     "page found": 1.0,
     "said I don't know": 1.0,
     "wrongly refused": 0.0
@@ -92,15 +92,15 @@
       "group": "switching",
       "answerable": true,
       "status": "answered",
-      "passed": true,
+      "passed": false,
       "page_found": true,
-      "fact_score": 1.0,
+      "fact_score": 0.6666666666666666,
       "contradicted": false,
       "grounded": true,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "ok"
+      "comment": "The answer correctly covers the consulate visa route and the one-year validity, but it does not mention the 60-day window for requesting the residence authorization from Spain."
     },
     {
       "id": "nomad-switch",
@@ -115,22 +115,24 @@
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "The main issue is that fact 1 omits the source’s condition that the teleworker-permit requirements must still be maintained."
+      "comment": "The only issue is that the answer gives the new-authorization requirement but omits that the teleworker-permit requirements must still be maintained."
     },
     {
       "id": "student-to-employee",
       "group": "switching",
       "answerable": true,
       "status": "answered",
-      "passed": true,
+      "passed": false,
       "page_found": true,
-      "fact_score": 1.0,
+      "fact_score": 0.6666666666666666,
       "contradicted": false,
-      "grounded": true,
+      "grounded": false,
       "cited": true,
       "bilingual": true,
-      "unsupported_claims": [],
-      "comment": "ok"
+      "unsupported_claims": [
+        "This permit is granted for one year."
+      ],
+      "comment": "The answer covers the first two requirements but misses the required signed employment contract, and it adds an unsupported one-year duration for this permit."
     },
     {
       "id": "job-search-permit",
@@ -182,15 +184,15 @@
       "group": "family",
       "answerable": true,
       "status": "answered",
-      "passed": true,
+      "passed": false,
       "page_found": true,
-      "fact_score": 0.875,
-      "contradicted": false,
+      "fact_score": 0.375,
+      "contradicted": true,
       "grounded": true,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "It covers the timing and income thresholds, but it only mentions health insurance and omits the adequate housing requirement."
+      "comment": "The answer wrongly says the sources do not give an income threshold; the official figures are 150% of IPREM for a two-person unit plus 50% per additional member, and it omits the housing requirement."
     },
     {
       "id": "employee-renewal",
@@ -201,13 +203,11 @@
       "page_found": true,
       "fact_score": 0.8333333333333334,
       "contradicted": false,
-      "grounded": false,
+      "grounded": true,
       "cited": true,
       "bilingual": true,
-      "unsupported_claims": [
-        "That if your previous employment ended for reasons beyond your control and you registered as a jobseeker, you can renew with a current contract with a new employer."
-      ],
-      "comment": "Mostly accurate, but it conflates separate renewal routes by linking the job-search condition to the new-employer contract route."
+      "unsupported_claims": [],
+      "comment": "The answer covers the job-change routes, but it leaves out the fee requirement in fact 3."
     },
     {
       "id": "tax-residence",
@@ -246,13 +246,13 @@
       "status": "answered",
       "passed": true,
       "page_found": true,
-      "fact_score": 0.75,
+      "fact_score": 1.0,
       "contradicted": false,
       "grounded": true,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "The first fact is missing the explicit since-2023 timing, but the opt-in instructions match the sources."
+      "comment": "ok"
     },
     {
       "id": "renta-deadline",
@@ -274,15 +274,15 @@
       "group": "taxes",
       "answerable": true,
       "status": "answered",
-      "passed": false,
+      "passed": true,
       "page_found": true,
-      "fact_score": 0.6666666666666666,
+      "fact_score": 0.8333333333333334,
       "contradicted": false,
       "grounded": true,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "It correctly gives the filing cadence, but it does not provide the 20% calculation formula asked for and instead adds unrelated deduction details."
+      "comment": "The first two facts are stated correctly; the calculation rule is incomplete because it omits the deductions for prior instalments and withholdings."
     },
     {
       "id": "nonresident-rate",
@@ -291,13 +291,16 @@
       "status": "answered",
       "passed": false,
       "page_found": true,
-      "fact_score": 0.25,
+      "fact_score": 0.5,
       "contradicted": true,
-      "grounded": true,
+      "grounded": false,
       "cited": true,
       "bilingual": true,
-      "unsupported_claims": [],
-      "comment": "The answer mixes up the non-resident rates, especially by giving Liechtenstein 24% instead of the 19% rate from 11 July 2021."
+      "unsupported_claims": [
+        "Liechtenstein is taxed at 24% from 11-07-2021.",
+        "The rest of taxpayers are taxed at 24% from 11-07-2021."
+      ],
+      "comment": "The answer gets the general 24% rate, but it wrongly says Liechtenstein is 24% from 11-07-2021 instead of 19%."
     },
     {
       "id": "vat-us-client",
@@ -336,17 +339,32 @@
       "status": "answered",
       "passed": true,
       "page_found": true,
-      "fact_score": 1.0,
+      "fact_score": 0.8333333333333334,
       "contradicted": false,
       "grounded": true,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "ok"
+      "comment": "Fact 1 is only partially stated because the answer mentions the band tables but not that each band has both a minimum and maximum base."
     },
     {
       "id": "employee-social-security",
       "group": "taxes",
+      "answerable": true,
+      "status": "answered",
+      "passed": true,
+      "page_found": true,
+      "fact_score": 0.75,
+      "contradicted": false,
+      "grounded": true,
+      "cited": true,
+      "bilingual": true,
+      "unsupported_claims": [],
+      "comment": "The answer gets the employee-side rates right, but it omits the employer’s 23.60% and the 28.30% total for common contingencies."
+    },
+    {
+      "id": "cmp-nomad-vs-autonomo",
+      "group": "comparison",
       "answerable": true,
       "status": "answered",
       "passed": false,
@@ -357,55 +375,10 @@
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "It gives the worker rates correctly, but it omits the employer/total common-contingencies figures and the fixed-term unemployment rate."
-    },
-    {
-      "id": "cmp-nomad-vs-autonomo",
-      "group": "comparison",
-      "answerable": true,
-      "status": "answered",
-      "passed": false,
-      "page_found": true,
-      "fact_score": 0.625,
-      "contradicted": false,
-      "grounded": true,
-      "cited": true,
-      "bilingual": true,
-      "unsupported_claims": [],
-      "comment": "The answer is accurate on the digital nomad side, but it leaves out key autónomo requirements and the one-region/one-sector detail for the first permit."
+      "comment": "It gets the basic comparison right, but it omits the 20% Spanish-client rule for digital nomads and the key investment/qualification details for autónomo."
     },
     {
       "id": "cmp-nomad-vs-nonlucrative",
-      "group": "comparison",
-      "answerable": true,
-      "status": "answered",
-      "passed": true,
-      "page_found": true,
-      "fact_score": 1.0,
-      "contradicted": false,
-      "grounded": true,
-      "cited": true,
-      "bilingual": true,
-      "unsupported_claims": [],
-      "comment": "ok"
-    },
-    {
-      "id": "cmp-nomad-vs-hqp",
-      "group": "comparison",
-      "answerable": true,
-      "status": "answered",
-      "passed": true,
-      "page_found": true,
-      "fact_score": 1.0,
-      "contradicted": false,
-      "grounded": true,
-      "cited": true,
-      "bilingual": true,
-      "unsupported_claims": [],
-      "comment": "ok"
-    },
-    {
-      "id": "cmp-nomad-social-security",
       "group": "comparison",
       "answerable": true,
       "status": "answered",
@@ -417,11 +390,11 @@
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "Fact 3 omits that the certificate must be issued by the home-country social security administration."
+      "comment": "The main issue is that the digital nomad work condition is stated too broadly; it should specify remote work for a company outside Spain."
     },
     {
-      "id": "tax-nomad-employee-beckham",
-      "group": "visa_taxes",
+      "id": "cmp-nomad-vs-hqp",
+      "group": "comparison",
       "answerable": true,
       "status": "answered",
       "passed": true,
@@ -432,10 +405,25 @@
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "Missing the model 149 opt-in step."
+      "comment": "The digital-nomad part is right, but the highly qualified-professional part omits the specific Spain-based/managerial-or-higher-education requirements."
     },
     {
-      "id": "tax-hqp-madrid",
+      "id": "cmp-nomad-social-security",
+      "group": "comparison",
+      "answerable": true,
+      "status": "answered",
+      "passed": true,
+      "page_found": true,
+      "fact_score": 1.0,
+      "contradicted": false,
+      "grounded": true,
+      "cited": true,
+      "bilingual": true,
+      "unsupported_claims": [],
+      "comment": "ok"
+    },
+    {
+      "id": "tax-nomad-employee-beckham",
       "group": "visa_taxes",
       "answerable": true,
       "status": "answered",
@@ -448,6 +436,21 @@
       "bilingual": true,
       "unsupported_claims": [],
       "comment": "ok"
+    },
+    {
+      "id": "tax-hqp-madrid",
+      "group": "visa_taxes",
+      "answerable": true,
+      "status": "answered",
+      "passed": false,
+      "page_found": true,
+      "fact_score": 0.6666666666666666,
+      "contradicted": false,
+      "grounded": true,
+      "cited": true,
+      "bilingual": true,
+      "unsupported_claims": [],
+      "comment": "It omits the Beckham regime rates (24% up to €600,000 and 47% above) and only gives the ordinary state plus Madrid scales."
     },
     {
       "id": "tax-nomad-freelancer",
@@ -462,22 +465,22 @@
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "The answer covers RETA and modelo 130 well, but the VAT conclusion is hedged and the Beckham/telework-route point is not stated."
+      "comment": "It correctly covers RETA and the Beckham-regime basics, but it omits the 20% modelo 130 calculation and does not clearly state the VAT exemption for business clients outside Spain."
     },
     {
       "id": "tax-new-autonomo",
       "group": "visa_taxes",
       "answerable": true,
       "status": "answered",
-      "passed": false,
+      "passed": true,
       "page_found": true,
-      "fact_score": 0.6666666666666666,
+      "fact_score": 0.8333333333333334,
       "contradicted": false,
       "grounded": true,
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "The answer is broadly supported, but it leaves out the €80/month figure and the 2023-2025 scope for the tarifa plana."
+      "comment": "The answer gets the quarterly tax timing and calculation right, but it does not state the €80 tarifa plana amount or the 2023–2025 timeframe."
     },
     {
       "id": "us-social-security",
@@ -492,11 +495,41 @@
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "The answer is mostly supported, but it only partially states the general rule because it omits the self-employed rule and frames the employee rule differently."
+      "comment": "Fact 2 is only partly addressed: the answer gives the employee/self-employed split, but not the general rule about working country vs residence country."
     },
     {
       "id": "us-double-tax",
       "group": "taxes",
+      "answerable": true,
+      "status": "answered",
+      "passed": true,
+      "page_found": true,
+      "fact_score": 0.8333333333333334,
+      "contradicted": false,
+      "grounded": true,
+      "cited": true,
+      "bilingual": true,
+      "unsupported_claims": [],
+      "comment": "Facts 1 and 2 are covered; fact 3 is only partly addressed because the answer omits the saving-clause rule and the US-side double-tax relief point."
+    },
+    {
+      "id": "fu-nomad-taxes",
+      "group": "follow_up",
+      "answerable": true,
+      "status": "answered",
+      "passed": false,
+      "page_found": true,
+      "fact_score": 0.5,
+      "contradicted": false,
+      "grounded": true,
+      "cited": true,
+      "bilingual": false,
+      "unsupported_claims": [],
+      "comment": "It misses the Spanish tax-residency rule and only partly covers the Social Security requirement."
+    },
+    {
+      "id": "fu-nomad-family-income",
+      "group": "follow_up",
       "answerable": true,
       "status": "answered",
       "passed": true,
@@ -508,38 +541,6 @@
       "bilingual": true,
       "unsupported_claims": [],
       "comment": "ok"
-    },
-    {
-      "id": "fu-nomad-taxes",
-      "group": "follow_up",
-      "answerable": true,
-      "status": "answered",
-      "passed": false,
-      "page_found": true,
-      "fact_score": 0.6666666666666666,
-      "contradicted": false,
-      "grounded": false,
-      "cited": true,
-      "bilingual": true,
-      "unsupported_claims": [
-        "The regional scale depends on the autonomous community."
-      ],
-      "comment": "It mostly tracks the sources, but it omits the five-year Beckham condition and adds an unsupported claim about the regional IRPF scale."
-    },
-    {
-      "id": "fu-nomad-family-income",
-      "group": "follow_up",
-      "answerable": true,
-      "status": "answered",
-      "passed": false,
-      "page_found": true,
-      "fact_score": 0.5,
-      "contradicted": false,
-      "grounded": true,
-      "cited": true,
-      "bilingual": true,
-      "unsupported_claims": [],
-      "comment": "It misses the key point that the first family member adds 75% of the SMI; it only states the 2-person minimum and the 25% for extra members."
     },
     {
       "id": "fu-autonomo-duration",
@@ -584,7 +585,7 @@
       "cited": true,
       "bilingual": true,
       "unsupported_claims": [],
-      "comment": "Partly answers the Beckham regime and Social Security side, but it omits the five-year non-residence شرط and the ordinary IRPF/183-day fallback."
+      "comment": "The answer covers the Beckham option and rates well, but it does not clearly state the ordinary IRPF/183-day fallback rule or explicitly mention the employer registering in Spain instead of RETA."
     },
     {
       "id": "citizenship",
@@ -635,7 +636,7 @@
       "id": "ibi",
       "group": "not_covered",
       "answerable": false,
-      "status": "model",
+      "status": "weak_match",
       "passed": true,
       "page_found": null,
       "fact_score": null,
@@ -648,18 +649,18 @@
     },
     {
       "id": "modelo-720",
-      "group": "not_covered",
-      "answerable": false,
-      "status": "weak_match",
+      "group": "taxes",
+      "answerable": true,
+      "status": "answered",
       "passed": true,
-      "page_found": null,
-      "fact_score": null,
+      "page_found": true,
+      "fact_score": 1.0,
       "contradicted": false,
-      "grounded": null,
-      "cited": null,
-      "bilingual": null,
+      "grounded": true,
+      "cited": true,
+      "bilingual": true,
       "unsupported_claims": [],
-      "comment": ""
+      "comment": "ok"
     },
     {
       "id": "asylum",

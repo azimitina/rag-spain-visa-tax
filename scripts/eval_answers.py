@@ -362,7 +362,7 @@ def main() -> None:
             sys.exit(BUILD_HELP)
         llm = get_chat_model()
         judge_model = os.environ.get("OPENAI_JUDGE_MODEL", DEFAULT_JUDGE_MODEL)
-        judge = ChatOpenAI(model=judge_model, reasoning_effort=JUDGE_REASONING_EFFORT).with_structured_output(Judgement)
+        judge = ChatOpenAI(model=judge_model, reasoning_effort=JUDGE_REASONING_EFFORT, timeout=ask.OPENAI_TIMEOUT, max_retries=2).with_structured_output(Judgement)
         keyword_index = get_keyword_index()
         print(f"Answering {len(questions)} questions with {llm.model_name}, judged by {judge_model}...")
         # Several questions at once, like Promise.all with a concurrency limit.
