@@ -154,6 +154,11 @@ def fingerprints_from_raw(raw_dir: Path = RAW_DIR) -> dict[str, str]:
     return {path.stem: fingerprint(read_saved_file(path)[1]) for path in sorted(raw_dir.glob("*.txt"))}
 
 
+def stale(findings: list[Finding]) -> bool:
+    """Is anything actually out of date (not just a page that couldn't be downloaded)?"""
+    return any(f.kind != "download failed" for f in findings)
+
+
 def report(findings: list[Finding], today: date | None = None) -> str:
     today = today or date.today()
     if not findings:
@@ -195,7 +200,10 @@ def main() -> None:
     print(text)
     if args.report:
         Path(args.report).write_text(text + "\n", encoding="utf-8")
-    sys.exit(1 if findings else 0)  # like a failing test: something needs a look
+    # Like a failing test: something needs a look. A page that couldn't be downloaded alone
+    # doesn't count (one UGE page blocks GitHub's servers every time), so it can't keep an
+    # issue open on its own; it's still listed whenever there is a real finding.
+    sys.exit(1 if stale(findings) else 0)
 
 
 if __name__ == "__main__":

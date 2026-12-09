@@ -4,7 +4,7 @@ functions are passed in as fakes, like injecting a mocked fetch()."""
 from datetime import date
 
 from check_freshness import (
-    Finding, check_changed_pages, check_manual_files, check_new_editions, fingerprint, next_edition_url, report,
+    Finding, check_changed_pages, stale, check_manual_files, check_new_editions, fingerprint, next_edition_url, report,
 )
 
 AEAT = "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-practicos/irpf-2025/c15/gravamen.html"
@@ -62,3 +62,8 @@ def test_report_groups_findings():
     assert "current" in report([], today=date(2027, 1, 1))
     text = report([Finding("a", "newer edition", "x"), Finding("b", "hand-saved file", "y")], today=date(2027, 1, 1))
     assert "### Newer edition (1)" in text and "### Hand-saved file (1)" in text
+
+
+def test_download_failures_alone_are_not_stale():
+    assert not stale([Finding("blocked", "download failed", "403")])
+    assert stale([Finding("blocked", "download failed", "403"), Finding("a", "page changed", "x")])
