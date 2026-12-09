@@ -441,3 +441,15 @@ def test_system_prompt_always_gives_the_ordinary_irpf_fallback_next_to_beckham()
 def test_system_prompt_keeps_agreement_rules_for_employees_and_self_employed_apart():
     from ask import SYSTEM_PROMPT
     assert "never apply the self-employed article to an employee" in SYSTEM_PROMPT
+
+
+def test_city_question_is_added_only_when_no_region_was_searched():
+    from ask import CITY_QUESTION, add_city_question, region_unknown
+    state = "tax: escala general estatal del IRPF tipos por tramos de base liquidable"
+    assert region_unknown([state])
+    assert not region_unknown([state, "tax: escala autonómica del IRPF de Cataluña"])
+    assert not region_unknown(["tax: modelo 130"])
+    answer = add_city_question("## English\nState scale [1].\n\n## Español\nEscala estatal [1].")
+    english, spanish = answer.split("## Español")
+    assert english.rstrip().endswith(CITY_QUESTION[0])
+    assert spanish.rstrip().endswith(CITY_QUESTION[1])

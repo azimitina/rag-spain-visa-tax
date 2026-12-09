@@ -540,7 +540,36 @@ def answer_question(question: str, store, llm, history: list[tuple[str, str]] | 
     # 3. Generate
     response = llm.invoke([SystemMessage(SYSTEM_PROMPT), HumanMessage(user_message)])
     status = NOT_COVERED_BY_MODEL if model_said_dont_know(response.content) else ANSWERED
-    return AnswerResult(question, standalone, spanish_queries, results, response.content, status, confidence)
+    answer = response.content
+    if status == ANSWERED and region_unknown(spanish_queries):
+        answer = add_city_question(answer)
+    return AnswerResult(question, standalone, spanish_queries, results, answer, status, confidence)
+
+
+# Added in code, not left to the prompt: the model often skipped asking for the city.
+CITY_QUESTION = (
+    "Tell me which city you'll live in and I'll add that region's income tax scale.",
+    "Dime en qué ciudad vas a vivir y te muestro también la escala autonómica de esa región.",
+)
+
+
+def region_unknown(spanish_queries: list[str]) -> bool:
+    """Searched the state income tax scale, but no region's scale (the user named no city)."""
+    state = any("escala general estatal" in q for q in spanish_queries)
+    regional = any("escala autonómica" in q for q in spanish_queries)
+    return state and not regional
+
+
+def add_city_question(answer: str) -> str:
+    """Append the city question to the English part and the Spanish part.
+
+    Like a component that always renders a follow-up prompt under a result when a
+    required field is missing, instead of hoping the template remembers to.
+    """
+    english, sep, spanish = answer.partition("## Español")
+    if not sep:
+        return f"{answer.rstrip()}\n\n{CITY_QUESTION[0]}"
+    return f"{english.rstrip()}\n\n{CITY_QUESTION[0]}\n\n{sep}{spanish.rstrip()}\n\n{CITY_QUESTION[1]}"
 
 
 def ask(question: str, store, llm, history: list[tuple[str, str]] | None = None, keyword_index=None) -> str:
