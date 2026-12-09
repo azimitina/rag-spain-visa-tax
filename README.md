@@ -60,36 +60,36 @@ The result is about 1,080 chunks (average about 810 characters). Each chunk gets
 
 ## Results
 
-Search is measured on 44 questions with a known right answer (`scripts/eval_retrieval.py`):
+Search is measured on 47 questions with a known right answer (`scripts/eval_retrieval.py`):
 
 | | English, meaning only | Keyword only | Meaning only | Hybrid (current) |
 |---|---|---|---|---|
-| Right page ranked first | 68% | 70% | 82% | 77% |
-| Right page in the top 10 | 93% | 100% | 100% | **100%** |
-| MRR (1.0 = always first) | 0.76 | 0.81 | 0.88 | 0.86 |
+| Right page ranked first | 70% | 68% | 77% | 79% |
+| Right page in the top 10 | 94% | 96% | 98% | **98%** |
+| MRR (1.0 = always first) | 0.77 | 0.75 | 0.82 | 0.85 |
 
-All modes except the first also search with the Spanish queries. Meaning-only and hybrid score about the same on these questions (meaning-only edges ahead at #1 in this run). Hybrid is kept as a safety net for exact terms such as form numbers ("modelo 149" vs "modelo 151") and "RETA", which meaning search can blur.
+All modes except the first also search with the Spanish queries. Meaning-only and hybrid score about the same on these questions. Hybrid is kept as a safety net for exact terms such as form numbers ("modelo 149" vs "modelo 151") and "RETA", which meaning search can blur.
 
 A second check asks nine tax questions about one visa or comparing several (including digital nomad employee vs self-employed digital nomad vs regular autónomo), and needs every relevant tax page (for example the Beckham regime, tax residence and RETA for a digital nomad, or the Beckham, state and Madrid scales for a highly qualified worker in Madrid) in the results: all nine pass.
 
-A third check asks 12 questions the app should not answer (a paella recipe, a US green card, Portuguese tax, registering a car in Spain…): all 12 get "I don't know", and none of the 44 real questions does.
+A third check asks 12 questions the app should not answer (a paella recipe, a US green card, Portuguese tax, registering a car in Spain…): all 12 get "I don't know", and none of the 47 real questions does.
 
 The Spanish queries are written by the model and vary slightly between runs, so scores move by a few points. By topic, requirements and switching score best; family questions are the weakest.
 
 ### Answer quality
 
-Finding the right page is not enough: the answer also has to say the right thing. `scripts/eval_answers.py` runs the full app on 47 questions in [`data/eval/answer_questions.json`](data/eval/answer_questions.json) and has a second model (the "judge", `gpt-5.4-mini`) grade each answer:
+Finding the right page is not enough: the answer also has to say the right thing. `scripts/eval_answers.py` runs the full app on 50 questions in [`data/eval/answer_questions.json`](data/eval/answer_questions.json) and has a second model (the "judge", `gpt-5.4-mini`) grade each answer:
 
-- **35 questions with an answer key**: for each, 1 to 4 facts written from the official page (for example "24% up to €600,000, 47% above"). The judge marks each fact covered, partly, missing or contradicted, and lists any claim the sources don't back up. 23 are about one topic; 12 are the harder questions the app is built for: comparisons of permits ("digital nomad or non-lucrative visa: how much income, and can I work?"), taxes for a given visa ("what income tax would I pay in Madrid on the highly qualified permit?") and follow-ups in a conversation ("what about taxes?" after a question on the digital nomad visa).
+- **39 questions with an answer key**: for each, 1 to 4 facts written from the official page (for example "24% up to €600,000, 47% above"). The judge marks each fact covered, partly, missing or contradicted, and lists any claim the sources don't back up. 26 are about one topic; 13 are the harder questions the app is built for: comparisons of permits ("digital nomad or non-lucrative visa: how much income, and can I work?"), taxes for a given visa ("what income tax would I pay in Madrid on the highly qualified permit?") and follow-ups in a conversation ("what about taxes?" after a question on the digital nomad visa, or "what taxes would I pay?" after saying you are an employee of a US company).
 - **11 questions the app must not answer**: 7 about Spain that the official pages here don't cover (citizenship, inheritance tax, plusvalía, IBI, asylum, pensions, wealth tax) and 4 off-topic ones. These pass only with "I don't know".
 
 | Score | Baseline | What it means |
 |---|---|---|
-| Facts found | 87% | Share of the expected facts in the answers (partly counts half) |
-| Correct answers | 77% (27 of 35) | At least 75% of the facts and nothing contradicted |
-| Grounded | 94% | No claim the sources don't support |
+| Facts found | 85% | Share of the expected facts in the answers (partly counts half) |
+| Correct answers | 77% (30 of 39) | At least 75% of the facts and nothing contradicted |
+| Grounded | 95% | No claim the sources don't support |
 | Cited | 100% | Every answer cites [n] sources that exist |
-| Spanish matches English | 100% | |
+| Spanish matches English | 97% | |
 | Right page found by search | 100% | |
 | Said "I don't know" when it should | 100% (12 of 12) | |
 | Said "I don't know" when it shouldn't | 0% | |
@@ -218,11 +218,11 @@ The API keeps no state: for follow-ups, send earlier turns back as `history`, us
 | Command | What it checks | Needs API key? |
 |---|---|---|
 | `pytest` | Runs on every push and pull request (GitHub Actions, badge at the top). Unit tests for every script: search merging, keyword search, chunking, the sources list, the coverage grid and the API. Uses a fake model and database. | No |
-| `python scripts/eval_retrieval.py` | Search quality on the 44 known questions (table above), per topic, and the "I don't know" check | Yes (a few cents) |
-| `python scripts/eval_answers.py` | Answer quality on 47 questions, graded by a judge model, compared with the saved baseline, and checked against a pass bar (exits with an error on FAIL) (`--save-baseline` to replace it, `--only id1,id2` for a quick check, `--top-k 20` and similar to try a search setting) | Yes (under $1 a run) |
+| `python scripts/eval_retrieval.py` | Search quality on the 47 known questions (table above), per topic, and the "I don't know" check | Yes (a few cents) |
+| `python scripts/eval_answers.py` | Answer quality on 50 questions, graded by a judge model, compared with the saved baseline, and checked against a pass bar (exits with an error on FAIL) (`--save-baseline` to replace it, `--only id1,id2` for a quick check, `--top-k 20` and similar to try a search setting) | Yes (under $1 a run) |
 
 ```bash
-pytest          # 133 tests, about 2 seconds
+pytest          # 147 tests, about 2 seconds
 pytest -v       # one line per test
 ```
 
