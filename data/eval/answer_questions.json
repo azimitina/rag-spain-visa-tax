@@ -567,10 +567,16 @@
     },
     {
       "id": "modelo-720",
-      "group": "not_covered",
+      "group": "taxes",
       "question": "Do I have to file modelo 720 to declare my bank accounts abroad?",
-      "answerable": false,
-      "why": "No page covers modelo 720 (assets abroad)."
+      "sources": [
+        "tax-rentas-extranjeras-estados-unidos"
+      ],
+      "facts": [
+        "A Spanish tax resident must declare accounts held abroad on modelo 720 when their combined balance is over €50,000.",
+        "It is filed between 1 January and 31 March of the following year.",
+        "After the first filing, it only has to be filed again if the balance has grown by more than €20,000."
+      ]
     },
     {
       "id": "asylum",

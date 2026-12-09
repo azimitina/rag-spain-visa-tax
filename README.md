@@ -81,7 +81,7 @@ The Spanish queries are written by the model and vary slightly between runs, so 
 Finding the right page is not enough: the answer also has to say the right thing. `scripts/eval_answers.py` runs the full app on 47 questions in [`data/eval/answer_questions.json`](data/eval/answer_questions.json) and has a second model (the "judge", `gpt-5.4-mini`) grade each answer:
 
 - **35 questions with an answer key**: for each, 1 to 4 facts written from the official page (for example "24% up to €600,000, 47% above"). The judge marks each fact covered, partly, missing or contradicted, and lists any claim the sources don't back up. 23 are about one topic; 12 are the harder questions the app is built for: comparisons of permits ("digital nomad or non-lucrative visa: how much income, and can I work?"), taxes for a given visa ("what income tax would I pay in Madrid on the highly qualified permit?") and follow-ups in a conversation ("what about taxes?" after a question on the digital nomad visa).
-- **12 questions the app must not answer**: 8 about Spain that the official pages here don't cover (citizenship, inheritance tax, plusvalía, IBI, modelo 720, asylum, pensions, wealth tax) and 4 off-topic ones. These pass only with "I don't know".
+- **11 questions the app must not answer**: 7 about Spain that the official pages here don't cover (citizenship, inheritance tax, plusvalía, IBI, asylum, pensions, wealth tax) and 4 off-topic ones. These pass only with "I don't know".
 
 | Score | Baseline | What it means |
 |---|---|---|

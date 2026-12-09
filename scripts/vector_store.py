@@ -47,7 +47,7 @@ def get_embeddings() -> OpenAIEmbeddings:
     # environment, and OpenAIEmbeddings reads it from there. The key never appears in code.
     load_dotenv(PROJECT_ROOT / ".env")
     check_api_key(os.environ.get("OPENAI_API_KEY", ""))
-    return OpenAIEmbeddings(model=EMBEDDING_MODEL)
+    return OpenAIEmbeddings(model=EMBEDDING_MODEL, timeout=60, max_retries=2)  # 60 s: never hang on a dropped connection
 
 
 KEY_HELP = (
