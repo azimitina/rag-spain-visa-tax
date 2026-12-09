@@ -195,6 +195,15 @@ def save_text(source: dict, text: str) -> Path:
     return path
 
 
+def fetch_text(url: str) -> str:
+    """Download one page or PDF and return its clean text (also used by check_freshness.py)."""
+    response = download(url)
+    if is_pdf(response):
+        return pdf_to_text(response.content)  # .content = the raw file bytes
+    response.encoding = choose_encoding(response)
+    return html_to_text(response.text)
+
+
 def select_sources(sources: list[dict], only: str | None) -> list[dict]:
     """All sources, or just the comma-separated ids in `only`. Unknown ids are an error, not a silent skip."""
     if not only:
@@ -217,12 +226,7 @@ def main() -> None:
     for source in sources:
         print(f"Downloading: {source['id']} ...")
         try:
-            response = download(source["url"])
-            if is_pdf(response):
-                text = pdf_to_text(response.content)  # .content = the raw file bytes
-            else:
-                response.encoding = choose_encoding(response)
-                text = html_to_text(response.text)
+            text = fetch_text(source["url"])
             path = save_text(source, text)
             print(f"  saved {len(text):,} characters to {path.relative_to(PROJECT_ROOT)}")
             ok += 1

@@ -78,18 +78,18 @@ The Spanish queries are written by the model and vary slightly between runs, so 
 
 ### Answer quality
 
-Finding the right page is not enough: the answer also has to say the right thing. `scripts/eval_answers.py` runs the full app on 50 questions in [`data/eval/answer_questions.json`](data/eval/answer_questions.json) and has a second model (the "judge", `gpt-5.4-mini`) grade each answer:
+Finding the right page is not enough: the answer also has to say the right thing. `scripts/eval_answers.py` runs the full app on 52 questions in [`data/eval/answer_questions.json`](data/eval/answer_questions.json) and has a second model (the "judge", `gpt-5.4-mini`) grade each answer:
 
-- **39 questions with an answer key**: for each, 1 to 4 facts written from the official page (for example "24% up to €600,000, 47% above"). The judge marks each fact covered, partly, missing or contradicted, and lists any claim the sources don't back up. 26 are about one topic; 13 are the harder questions the app is built for: comparisons of permits ("digital nomad or non-lucrative visa: how much income, and can I work?"), taxes for a given visa ("what income tax would I pay in Madrid on the highly qualified permit?") and follow-ups in a conversation ("what about taxes?" after a question on the digital nomad visa, or "what taxes would I pay?" after saying you are an employee of a US company).
+- **41 questions with an answer key**: for each, 1 to 4 facts written from the official page (for example "24% up to €600,000, 47% above"). The judge marks each fact covered, partly, missing or contradicted, and lists any claim the sources don't back up. 28 are about one topic; 13 are the harder questions the app is built for: comparisons of permits ("digital nomad or non-lucrative visa: how much income, and can I work?"), taxes for a given visa ("what income tax would I pay in Madrid on the highly qualified permit?") and follow-ups in a conversation ("what about taxes?" after a question on the digital nomad visa, or "what taxes would I pay?" after saying you are an employee of a US company).
 - **11 questions the app must not answer**: 7 about Spain that the official pages here don't cover (citizenship, inheritance tax, plusvalía, IBI, asylum, pensions, wealth tax) and 4 off-topic ones. These pass only with "I don't know".
 
 | Score | Baseline | What it means |
 |---|---|---|
-| Facts found | 85% | Share of the expected facts in the answers (partly counts half) |
-| Correct answers | 77% (30 of 39) | At least 75% of the facts and nothing contradicted |
+| Facts found | 86% | Share of the expected facts in the answers (partly counts half) |
+| Correct answers | 78% (32 of 41) | At least 75% of the facts and nothing contradicted |
 | Grounded | 95% | No claim the sources don't support |
 | Cited | 100% | Every answer cites [n] sources that exist |
-| Spanish matches English | 97% | |
+| Spanish matches English | 98% | |
 | Right page found by search | 100% | |
 | Said "I don't know" when it should | 100% (12 of 12) | |
 | Said "I don't know" when it shouldn't | 0% | |
@@ -219,10 +219,10 @@ The API keeps no state: for follow-ups, send earlier turns back as `history`, us
 |---|---|---|
 | `pytest` | Runs on every push and pull request (GitHub Actions, badge at the top). Unit tests for every script: search merging, keyword search, chunking, the sources list, the coverage grid and the API. Uses a fake model and database. | No |
 | `python scripts/eval_retrieval.py` | Search quality on the 47 known questions (table above), per topic, and the "I don't know" check | Yes (a few cents) |
-| `python scripts/eval_answers.py` | Answer quality on 50 questions, graded by a judge model, compared with the saved baseline, and checked against a pass bar (exits with an error on FAIL) (`--save-baseline` to replace it, `--only id1,id2` for a quick check, `--top-k 20` and similar to try a search setting) | Yes (under $1 a run) |
+| `python scripts/eval_answers.py` | Answer quality on 52 questions, graded by a judge model, compared with the saved baseline, and checked against a pass bar (exits with an error on FAIL) (`--save-baseline` to replace it, `--only id1,id2` for a quick check, `--top-k 20` and similar to try a search setting) | Yes (under $1 a run) |
 
 ```bash
-pytest          # 147 tests, about 2 seconds
+pytest          # 158 tests, about 2 seconds
 pytest -v       # one line per test
 ```
 
@@ -230,6 +230,30 @@ pytest -v       # one line per test
 
 - **A page that can be downloaded:** add it to `data/sources.json` (id, area, title, URL), then run the three build commands. `python scripts/download_sources.py --only new-id-1,new-id-2` downloads just the new pages and leaves the others as they are.
 - **A page that blocks scripts** (seg-social.es does): save its text in `data/manual/` with the same header as the downloaded files (TITLE, AREA, URL, DOWNLOADED), then run `split_into_chunks.py` and `build_vector_store.py`.
+
+## Keeping the sources current
+
+Rates, thresholds and manuals change every year, and the app only knows what was downloaded. Each source under an answer shows the date its text was saved ("checked 23 Nov 2026"), and `scripts/check_freshness.py` finds three kinds of staleness, with no OpenAI calls:
+
+| Check | How |
+|---|---|
+| A newer edition exists | A URL with a year in its path (`.../irpf-2025/...`) is tried with the next year (`irpf-2026`). The Agencia Tributaria publishes each year's manuals under a new URL. |
+| A page changed | Each page is downloaded again and its text compared with a fingerprint (a hash) saved in `data/source_fingerprints.json` when the index was built. |
+| A hand-saved file is old | Files in `data/manual/` saved in an earlier year, or named after one (`...-cotizacion-2026` in 2027), are flagged. The new Seguridad Social rates usually come out in January or February. |
+
+A GitHub Action (`.github/workflows/freshness.yml`) runs it on the 1st of every month (or on demand from the Actions tab) and opens an issue, "Official sources to update", listing what changed. It's free: public repos get GitHub Actions at no cost.
+
+To act on the issue:
+
+```bash
+# 1. change the URL in data/sources.json, or re-save the file in data/manual/
+python scripts/download_sources.py --only id1,id2
+python scripts/split_into_chunks.py
+python scripts/build_vector_store.py          # under $0.01
+python scripts/check_freshness.py --save-fingerprints
+python scripts/eval_answers.py                # about $0.50-1; update the facts of eval questions whose figures changed
+# 2. open a PR
+```
 
 ## Layout
 
@@ -241,6 +265,7 @@ pytest -v       # one line per test
 | `scripts/rate_totals.py` | Adds up Social Security rates in code, so the model copies totals instead of calculating |
 | `scripts/keyword_search.py` | Exact-word (BM25) search, merged with meaning search |
 | `scripts/vector_store.py` | Shared embeddings and Chroma settings |
+| `scripts/check_freshness.py` | Finds newer editions, changed pages and old hand-saved files (monthly GitHub Action) |
 | `scripts/download_sources.py` | Downloads and cleans pages and PDFs |
 | `scripts/split_into_chunks.py` | Splits texts into chunks with source details |
 | `scripts/build_vector_store.py` | Embeds all chunks into the database |
@@ -249,6 +274,7 @@ pytest -v       # one line per test
 | `data/eval/` | Answer-eval questions with their answer keys, and the saved baseline scores |
 | `scripts/search_samples.py` | Shows which chunks come back for a question (debugging) |
 | `data/sources.json` | The list of official pages |
+| `data/source_fingerprints.json` | Fingerprints of the page texts in the current index, for the freshness check |
 | `data/manual/` | Hand-saved official pages |
 | `docs/coverage.md` | Visa × topic coverage grid |
 | `tests/` | Unit tests (pytest) |
