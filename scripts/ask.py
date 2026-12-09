@@ -528,6 +528,13 @@ def previous_chunk_id(chunk_id: str) -> str | None:
     return f"{source_id}#{int(number) - 1}" if source_id and number.isdigit() and int(number) > 0 else None
 
 
+def chunk_text(doc) -> str:
+    """The chunk's own text, without the page title that build_vector_store.py puts on top."""
+    title = doc.metadata.get("title")
+    prefix = f"{title}\n\n" if title else None
+    return doc.page_content[len(prefix):] if prefix and doc.page_content.startswith(prefix) else doc.page_content
+
+
 def starts_mid_sentence(text: str) -> bool:
     """Does a chunk start in the middle of a sentence ("…sólo estará sometido a la legislación…")?
 
@@ -552,7 +559,7 @@ def add_next_chunks(results, get, how_many: int):
     expanded = []
     for position, (doc, distance) in enumerate(results):
         previous_id = previous_chunk_id(doc.metadata["chunk_id"])
-        if position < how_many and previous_id and previous_id not in have and starts_mid_sentence(doc.page_content):
+        if position < how_many and previous_id and previous_id not in have and starts_mid_sentence(chunk_text(doc)):
             previous = get(previous_id)
             if previous is not None:  # the start of the sentence, or of the article, is in the chunk before
                 expanded.append((previous, None))

@@ -568,7 +568,9 @@ def test_the_reta_total_is_not_added_to_an_answer_that_doesnt_give_reta_rates():
 def test_a_chunk_that_starts_mid_sentence_gets_the_chunk_before_it():
     from ask import add_next_chunks, starts_mid_sentence
     before = Document(page_content="Artículo 4. 1. El trabajador por cuenta ajena ...", metadata={"chunk_id": "ss#14", "source_id": "ss"})
-    found = Document(page_content="…sólo estará sometido a la legislación del Estado en cuyo territorio reside.", metadata={"chunk_id": "ss#15", "source_id": "ss"})
+    # Like the real index: the page title sits on top of every chunk (build_vector_store.py).
+    found = Document(page_content="Convenio SS\n\nsólo estará sometido a la legislación del Estado en cuyo territorio reside.",
+                     metadata={"chunk_id": "ss#15", "source_id": "ss", "title": "Convenio SS"})
     chunks = {"ss#14": before, "ss#15": found}
     expanded = add_next_chunks([(found, 0.2)], chunks.get, how_many=1)
     assert [doc.metadata["chunk_id"] for doc, _ in expanded] == ["ss#14", "ss#15"]
