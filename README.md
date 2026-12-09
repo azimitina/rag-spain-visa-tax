@@ -37,24 +37,24 @@ The result is about 1,080 chunks (average about 810 characters). Each chunk gets
 
 ## How a question is answered
 
-1. **Understand the follow-up.** In chat mode, a short follow-up ("what about taxes?") is rewritten into a full question using the last few turns.
+1. **Understand the follow-up.** In chat mode, a short follow-up ("what about taxes?") is rewritten into a full question using the last few turns. The rewrite keeps the permit and the facts you gave about yourself (employee or self-employed, your employer's country, your city, your income), so "What taxes would I pay?" after "I work remotely for a US company as an employee…" is still answered for an employee of a US company.
 2. **Translate into official Spanish.** The English question becomes a few Spanish search queries using the terms the government pages use (for example *digital nomad* → *teletrabajador de carácter internacional*, *switch* → *modificación*). A switch gets one query for the switch and one for the new visa's requirements. A tax question is turned into the tax situations that fit the visa (digital nomad → Beckham regime, tax residence, RETA), and those searches only look at the tax pages, because the tax pages are organised by situation and don't name visas.
 3. **Search two ways.** Every query searches by meaning (OpenAI embeddings in a local Chroma database) and by exact words (keyword search, good for terms like "modelo 130" or "RETA").
 4. **Merge and balance.** The two result lists are merged into one ranking (Reciprocal Rank Fusion, with keyword lists counting half as much as meaning lists), with at most 3 pieces from the same page so one long page can't crowd out the rest. Then, for each of the 10 best pieces, the piece that follows it on the same page is added too: official pages often split a list of requirements over two pieces, and search tends to find only the first.
 5. **Know when to say "I don't know".** The app answers "I don't know" instead of guessing when the question isn't about Spanish visas, permits, taxes or Social Security, or when even the closest official page is a weak match (similarity below 0.55). Both checks run before the answer is written, so they cost nothing extra. The web app marks these answers with a "No answer · Sin respuesta" stamp.
-6. **Answer.** The chat model answers only from those pieces, in English and Spanish, citing each one as [1], [2]… and listing the official pages at the end. If the sources cover only part of the question, it says what is missing; if they don't cover it at all, it starts with "I don't know." An answer that opens with "The sources don't cover…" or "I can't calculate…" instead also counts as "I don't know", so the web app shows the same stamp.
+6. **Answer.** The chat model answers only from those pieces, in English and Spanish, citing each one as [1], [2]… and listing the official pages at the end. Spanish terms get a short English explanation in parentheses the first time (*por cuenta ajena (as an employee)*). Social Security totals are added up in code (`scripts/rate_totals.py`, exact decimals from the official rates) and given to the model next to the sources, so it copies a total such as RETA's 31.50% instead of doing the sum itself, and the prompt tells it never to calculate. When the user hasn't said where they live, a tax answer shows the state income tax scale and asks for the city to add that region's scale. If the sources cover only part of the question, it says what is missing; if they don't cover it at all, it starts with "I don't know." An answer that opens with "The sources don't cover…" or "I can't calculate…" instead also counts as "I don't know", so the web app shows the same stamp.
 
 ## Official sources
 
-69 pages and PDFs, listed in [`data/sources.json`](data/sources.json), plus 5 hand-saved pages in [`data/manual/`](data/manual/):
+73 pages and PDFs, listed in [`data/sources.json`](data/sources.json), plus 5 hand-saved pages in [`data/manual/`](data/manual/):
 
 | Source | What it covers |
 |---|---|
 | Ministerio de Inclusión, immigration sheets (*hojas informativas*) | Requirements, switches (*modificación*), renewals and family permits (reagrupación, family of EU citizens, long-term residents) |
 | Unidad de Grandes Empresas (UGE) | Digital nomad and highly qualified professional permits (Ley 14/2013), document lists for applicants and family, FAQs |
-| Agencia Tributaria | Income tax return (Renta 2025), income tax brackets (state, savings, every region, and the Beckham 24% / 47% scale), the Beckham regime, tax residence, non-residents, self-employed taxes (modelo 130, IVA, and when services to clients abroad carry no Spanish VAT) |
+| Agencia Tributaria | Income tax return (Renta 2025), income tax brackets (state, savings, every region, and the Beckham 24% / 47% scale), the Beckham regime, tax residence, non-residents, self-employed taxes (modelo 130, IVA, and when services to clients abroad carry no Spanish VAT), the list of countries with a double taxation treaty, the guide for Spanish residents with US income, and the deduction for tax already paid abroad |
 | Seguridad Social | 2026 contribution rates for the self-employed (RETA) and employees, who must join RETA, and the reduced fee for new autónomos (tarifa plana, €80/month for 2023–2025) |
-| BOE | Ley 14/2013 (full consolidated text) |
+| BOE | Ley 14/2013 (full consolidated text) and the Spain–US Social Security agreement (1986): which country you pay into when hired locally, posted (*desplazado*) or self-employed |
 
 [`docs/coverage.md`](docs/coverage.md) shows which official page answers each visa × requirements, switching, family, taxes and duration, and what is still missing.
 
@@ -228,7 +228,7 @@ pytest -v       # one line per test
 
 ## Adding sources
 
-- **A page that can be downloaded:** add it to `data/sources.json` (id, area, title, URL), then run the three build commands.
+- **A page that can be downloaded:** add it to `data/sources.json` (id, area, title, URL), then run the three build commands. `python scripts/download_sources.py --only new-id-1,new-id-2` downloads just the new pages and leaves the others as they are.
 - **A page that blocks scripts** (seg-social.es does): save its text in `data/manual/` with the same header as the downloaded files (TITLE, AREA, URL, DOWNLOADED), then run `split_into_chunks.py` and `build_vector_store.py`.
 
 ## Layout
@@ -238,6 +238,7 @@ pytest -v       # one line per test
 | `scripts/ask.py` | The assistant: follow-ups, Spanish queries, search, answer with citations |
 | `scripts/api.py` | Web API (FastAPI) around the assistant |
 | `frontend/` | Web app (React + Vite) that asks the API and shows both languages with sources |
+| `scripts/rate_totals.py` | Adds up Social Security rates in code, so the model copies totals instead of calculating |
 | `scripts/keyword_search.py` | Exact-word (BM25) search, merged with meaning search |
 | `scripts/vector_store.py` | Shared embeddings and Chroma settings |
 | `scripts/download_sources.py` | Downloads and cleans pages and PDFs |

@@ -130,6 +130,12 @@ TAXES = [
      {"tax-seg-social-reta-quien-incluido"}),
     ("What percentage of salary goes to Social Security for employees?",
      {"tax-seg-social-regimen-general-cotizacion-2026"}),
+    ("I work for a US company. Do I pay Social Security in Spain or in the US?",
+     {"tax-seg-social-convenio-estados-unidos"}),
+    ("Does Spain have a double taxation treaty with the United States?",
+     {"tax-convenios-doble-imposicion-paises", "tax-rentas-extranjeras-estados-unidos"}),
+    ("I'm tax resident in Spain. Is my US salary taxed twice?",
+     {"tax-rentas-extranjeras-estados-unidos", "tax-irpf-deduccion-doble-imposicion-internacional"}),
 ]
 
 # Tax questions about one visa, or comparing two. The tax pages don't name visas, so these

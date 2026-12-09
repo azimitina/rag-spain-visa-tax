@@ -277,6 +277,13 @@ def test_condense_prompt_keeps_the_permit():
     assert "Keep the permit(s)" in CONDENSE_PROMPT
 
 
+def test_condense_prompt_keeps_the_users_situation():
+    # Repro: "employee of a US company" was dropped from the follow-up "What taxes would I pay?"
+    from ask import CONDENSE_PROMPT
+    for fact in ("employee", "self-employed", "country of their employer", "city or region", "income"):
+        assert fact in CONDENSE_PROMPT, fact
+
+
 class AreaStore:
     """Like FakeStore, but applies Chroma's metadata filter and records it."""
 
@@ -321,6 +328,30 @@ def test_tax_queries_make_room_for_more_chunks():
 def test_system_prompt_asks_for_figures():
     from ask import SYSTEM_PROMPT
     assert "base x total rate" in SYSTEM_PROMPT
+
+
+def test_system_prompt_leaves_arithmetic_to_the_code():
+    from ask import CALCULATED_HEADING, SYSTEM_PROMPT
+    assert "Never add up" in SYSTEM_PROMPT
+    assert f'"{CALCULATED_HEADING}"' in SYSTEM_PROMPT  # the prompt names the block build_context adds
+
+
+def test_system_prompt_asks_for_the_city_instead_of_implying_a_gap():
+    from ask import SYSTEM_PROMPT
+    assert "Tell me which city you'll live in" in SYSTEM_PROMPT
+    assert "never say the sources lack the regional scales" in SYSTEM_PROMPT
+
+
+def test_system_prompt_explains_spanish_terms_in_parentheses():
+    from ask import SYSTEM_PROMPT
+    assert "in parentheses the first time" in SYSTEM_PROMPT
+    assert "por cuenta ajena (as an employee)" in SYSTEM_PROMPT
+
+
+def test_rewrite_prompt_searches_agreements_with_the_users_country():
+    from ask import REWRITE_PROMPT
+    assert "convenio bilateral de Seguridad Social" in REWRITE_PROMPT
+    assert "convenio para evitar la doble imposición" in REWRITE_PROMPT
 
 
 # --- "I don't know" -------------------------------------------------------------------------
