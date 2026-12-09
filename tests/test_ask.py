@@ -516,6 +516,7 @@ def test_system_prompt_reads_the_employment_article_the_right_way_round():
     from ask import SYSTEM_PROMPT
     assert "taxed on that pay only in Spain, even when the employer is foreign" in SYSTEM_PROMPT
     assert "cláusula de reserva" in SYSTEM_PROMPT
+    assert "Always include that exception with all of its conditions" in SYSTEM_PROMPT
 
 
 def test_rewrite_prompt_routes_non_residents_and_the_us_saving_clause():
