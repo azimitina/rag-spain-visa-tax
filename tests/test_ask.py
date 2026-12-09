@@ -430,3 +430,14 @@ def test_add_next_chunks_skips_chunks_already_picked_or_missing():
     expanded = add_next_chunks(results, chunks.get, how_many=5)  # p#3 doesn't exist
     assert [d.metadata["chunk_id"] for d, _ in expanded] == ["p#1", "p#2"]
     assert add_next_chunks(results, chunks.get, how_many=0) == results
+
+
+def test_system_prompt_always_gives_the_ordinary_irpf_fallback_next_to_beckham():
+    from ask import SYSTEM_PROMPT
+    assert "always say what applies otherwise" in SYSTEM_PROMPT
+    assert "highly qualified professional, EU Blue Card" in SYSTEM_PROMPT
+
+
+def test_system_prompt_keeps_agreement_rules_for_employees_and_self_employed_apart():
+    from ask import SYSTEM_PROMPT
+    assert "never apply the self-employed article to an employee" in SYSTEM_PROMPT
