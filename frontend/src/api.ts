@@ -13,6 +13,7 @@ export interface Source {
   title: string
   url: string
   similarity: number | null
+  downloaded?: string | null // when the page's text was saved (YYYY-MM-DD)
 }
 
 /**

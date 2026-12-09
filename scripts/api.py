@@ -66,6 +66,7 @@ class Source(BaseModel):
     title: str
     url: str
     similarity: float | None   # None = found by keyword search only
+    downloaded: str | None = None  # when the page's text was saved (YYYY-MM-DD)
 
 
 class AskResponse(BaseModel):

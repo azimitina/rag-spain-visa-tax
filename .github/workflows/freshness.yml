@@ -1,0 +1,42 @@
+# Checks once a month whether the official pages behind the answers are still current
+# (scripts/check_freshness.py), like Dependabot for the government pages. No OpenAI key and
+# no cost: it only downloads pages and compares them. If anything is stale it opens an issue,
+# or updates the open one, so the list never piles up into duplicates.
+name: Source freshness
+
+on:
+  schedule:
+    - cron: "0 7 1 * *"   # 07:00 UTC on the 1st of every month
+  workflow_dispatch:        # plus a "Run workflow" button in the Actions tab
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Check the sources
+        id: check
+        run: python scripts/check_freshness.py --report freshness-report.md
+        continue-on-error: true   # exit code 1 just means "something to look at"
+      - name: Open or update the issue
+        if: steps.check.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Official sources to update"
+          number=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file freshness-report.md
+            gh issue comment "$number" --body "Checked again on $(date -u +%F): the list above is current."
+          else
+            gh issue create --title "$title" --body-file freshness-report.md
+          fi

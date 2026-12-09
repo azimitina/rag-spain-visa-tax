@@ -278,12 +278,14 @@ def group_sources(results) -> list[dict]:
     """One entry per source page, with the chunk numbers that came from it.
 
     similarity is the page's best score, or None if only the keyword search found it.
+    downloaded is the date the page's text was saved (YYYY-MM-DD), so readers can see how current it is.
     """
     pages: dict[str, dict] = {}  # url -> page; dicts keep insertion order
     for number, (doc, distance) in enumerate(results, start=1):
         meta = doc.metadata
         page = pages.setdefault(
-            meta["url"], {"title": meta["title"], "url": meta["url"], "numbers": [], "similarity": None}
+            meta["url"], {"title": meta["title"], "url": meta["url"], "numbers": [], "similarity": None,
+                          "downloaded": meta.get("downloaded") or None}
         )
         page["numbers"].append(number)
         if distance is not None:  # None = found by keyword search only
@@ -298,7 +300,8 @@ def print_sources(results) -> None:
         numbers = "".join(f"[{n}]" for n in page["numbers"])
         print(f"  {numbers} {page['title']}")
         how = f"similarity {page['similarity']:.2f}" if page["similarity"] is not None else "keyword match"
-        print(f"      {page['url']}  ({how})")
+        saved = f", saved {page['downloaded']}" if page["downloaded"] else ""
+        print(f"      {page['url']}  ({how}{saved})")
 
 
 def format_history(history: list[tuple[str, str]]) -> str:

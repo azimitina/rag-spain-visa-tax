@@ -62,8 +62,8 @@ def test_ask_returns_both_languages_and_grouped_sources(make_client):
         "answer_en": "You need X [1]",
         "answer_es": "Necesitas X [1]",
         "sources": [
-            {"numbers": [1, 3], "title": "Title p1", "url": "https://example.gob.es/p1", "similarity": 0.75},
-            {"numbers": [2], "title": "Title p2", "url": "https://example.gob.es/p2", "similarity": 0.5},
+            {"numbers": [1, 3], "title": "Title p1", "url": "https://example.gob.es/p1", "similarity": 0.75, "downloaded": None},
+            {"numbers": [2], "title": "Title p2", "url": "https://example.gob.es/p2", "similarity": 0.5, "downloaded": None},
         ],
         "status": "answered",
         "confidence": 0.75,
@@ -177,3 +177,9 @@ def test_ask_flags_the_models_own_dont_know(make_client):
     reply = "## English\nI don't know. The sources don't cover this.\n\n## Español\nNo lo sé."
     client, _ = make_client(["consulta", reply])
     assert client.post("/ask", json={"question": "Something odd"}).json()["status"] == "model"
+
+
+def test_group_sources_passes_on_the_download_date():
+    doc = make_doc("a#0", "p1")
+    doc.metadata["downloaded"] = "2026-11-23"
+    assert group_sources([(doc, 0.2)])[0]["downloaded"] == "2026-11-23"

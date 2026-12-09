@@ -161,6 +161,7 @@ function SourceList({ turnId, items }: { turnId: string; items: { source: Source
             <span className="source__name">{source.title}</span>
             <span className="source__host">
               {hostOf(source.url)}
+              {source.downloaded && <> · checked {formatDate(source.downloaded)}</>}
               <span className="visually-hidden"> (opens in a new tab)</span>
             </span>
           </a>
@@ -168,6 +169,14 @@ function SourceList({ turnId, items }: { turnId: string; items: { source: Source
       ))}
     </ol>
   )
+}
+
+/** '2026-11-23' -> '23 Nov 2026'; anything unexpected is shown as it is. */
+function formatDate(isoDate: string) {
+  const date = new Date(`${isoDate}T00:00:00`)
+  return Number.isNaN(date.getTime())
+    ? isoDate
+    : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 function hostOf(url: string) {
