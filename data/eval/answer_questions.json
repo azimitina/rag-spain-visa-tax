@@ -415,6 +415,34 @@
       ]
     },
     {
+      "id": "us-social-security",
+      "group": "taxes",
+      "question": "I'm employed by a US company and will work from Spain. Do I pay Social Security in Spain or in the US?",
+      "sources": [
+        "tax-seg-social-convenio-estados-unidos"
+      ],
+      "facts": [
+        "Spain and the United States have a bilateral Social Security agreement (convenio bilateral).",
+        "As a general rule you pay only into the Social Security of the country where you work; someone hired in Spain pays Spanish Social Security.",
+        "A worker posted (desplazado) to Spain by a US employer can stay in the US system for up to 5 years, extendable by 2."
+      ]
+    },
+    {
+      "id": "us-double-tax",
+      "group": "taxes",
+      "question": "I'll be tax resident in Spain and keep earning a salary from the US. Will it be taxed twice?",
+      "sources": [
+        "tax-rentas-extranjeras-estados-unidos",
+        "tax-convenios-doble-imposicion-paises",
+        "tax-irpf-deduccion-doble-imposicion-internacional"
+      ],
+      "facts": [
+        "A Spanish tax resident pays Spanish income tax (IRPF) on worldwide income, subject to what the double taxation treaty says.",
+        "Spain and the United States have a double taxation treaty (convenio para evitar la doble imposición).",
+        "Under the treaty's saving clause the US may still tax its own citizens; that US tax does not give a deduction in Spain, and the US must relieve the double taxation."
+      ]
+    },
+    {
       "id": "fu-nomad-taxes",
       "group": "follow_up",
       "history": [
@@ -486,6 +514,27 @@
       ],
       "facts": [
         "No: you are not allowed to work while holding the job search permit; it is for looking for a job or starting a business project."
+      ]
+    },
+    {
+      "id": "fu-us-employee-taxes",
+      "group": "follow_up",
+      "history": [
+        {
+          "question": "I work remotely for a US company as an employee and want to move to Spain. Which visa fits me?",
+          "answer": "## English\nThe visado de teletrabajo de carácter internacional (digital nomad visa) fits you: it is for people who work remotely for a company located outside Spain, with a contract of at least three months, and who earn at least 200% of the minimum wage (SMI) a month [1].\n\n## Español\nTe encaja el visado de teletrabajo de carácter internacional: es para quienes trabajan a distancia para una empresa situada fuera de España, con una relación de al menos tres meses, y ganan al menos el 200 % del SMI al mes [1]."
+        }
+      ],
+      "question": "What taxes would I pay?",
+      "sources": [
+        "tax-regimen-impatriados-beckham",
+        "tax-residencia-fiscal-persona-fisica",
+        "visa-uge-teletrabajadores-faqs"
+      ],
+      "facts": [
+        "It answers for an employee of a foreign company: Social Security through the Régimen General (the company registers in Spain), not RETA, the self-employed regime.",
+        "As an employee with the telework visa you can opt into the Beckham regime: 24% up to €600,000 and 47% above, if you were not tax resident in Spain in the previous five years.",
+        "Otherwise ordinary income tax (IRPF) applies, as a tax resident once you spend more than 183 days a year in Spain."
       ]
     },
     {

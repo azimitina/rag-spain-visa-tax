@@ -1,7 +1,9 @@
 """Unit tests for download_sources.py: HTML/PDF detection, text cleaning, encoding.
 No network: we feed in small HTML strings and fake responses."""
 
-from download_sources import choose_encoding, clean_lines, html_to_text, is_pdf
+import pytest
+
+from download_sources import choose_encoding, clean_lines, html_to_text, is_pdf, select_sources
 
 
 class FakeResponse:
@@ -66,3 +68,11 @@ def test_html_to_text_picks_the_biggest_liferay_article_box():
       <div class="journal-content-article"><p>NORMATIVA BÁSICA: Ley Orgánica 4/2000 y Real Decreto 1155/2024.</p></div>
     </body>"""
     assert html_to_text(html) == "NORMATIVA BÁSICA: Ley Orgánica 4/2000 y Real Decreto 1155/2024."
+
+
+def test_select_sources_only_keeps_the_given_ids_in_file_order():
+    sources = [{"id": "a"}, {"id": "b"}, {"id": "c"}]
+    assert select_sources(sources, None) == sources
+    assert select_sources(sources, "c, a") == [{"id": "a"}, {"id": "c"}]
+    with pytest.raises(SystemExit):
+        select_sources(sources, "a,typo")

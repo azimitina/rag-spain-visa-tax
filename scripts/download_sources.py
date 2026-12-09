@@ -9,9 +9,11 @@ What this script does:
   4. Saves one .txt file per source in data/raw/, with the URL and date at the top
 
 Run it from the project folder:
-    python scripts/download_sources.py
+    python scripts/download_sources.py                    # every source
+    python scripts/download_sources.py --only id1,id2     # just these (for example new ones), keep the rest as they are
 """
 
+import argparse                      # read command-line options like --only
 import json                          # read the sources.json file
 import re                            # "regular expressions": find/replace text patterns
 import time                          # wait a bit between requests (be polite to the servers)
@@ -193,8 +195,22 @@ def save_text(source: dict, text: str) -> Path:
     return path
 
 
+def select_sources(sources: list[dict], only: str | None) -> list[dict]:
+    """All sources, or just the comma-separated ids in `only`. Unknown ids are an error, not a silent skip."""
+    if not only:
+        return sources
+    wanted = [i.strip() for i in only.split(",") if i.strip()]
+    unknown = set(wanted) - {s["id"] for s in sources}
+    if unknown:
+        raise SystemExit(f"Unknown source id(s): {', '.join(sorted(unknown))}")
+    return [s for s in sources if s["id"] in wanted]
+
+
 def main() -> None:
-    sources = load_sources()
+    parser = argparse.ArgumentParser(description="Download the official pages in data/sources.json as text.")
+    parser.add_argument("--only", help="comma-separated source ids to download; the other files in data/raw/ are left as they are")
+    args = parser.parse_args()
+    sources = select_sources(load_sources(), args.only)
     print(f"Found {len(sources)} sources.\n")
 
     ok, failed = 0, []

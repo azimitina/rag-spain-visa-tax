@@ -412,5 +412,29 @@
         "area": "tax",
         "title": "Manual práctico de IVA 2025: lugar de realización de las prestaciones de servicios, regla general (clientes empresarios o particulares fuera de España o de la UE)",
         "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/manual-iva-2025/capitulo-03-entregas-realizadas-empresarios-profesionales/entregas-bienes-servic-realizadas-empresarios-profesionales/operaciones-realizadas-territorio/prestaciones-servicios/regla-general.html"
+    },
+    {
+        "id": "tax-seg-social-convenio-estados-unidos",
+        "area": "tax",
+        "title": "Convenio bilateral de Seguridad Social España - Estados Unidos (Consejería de Trabajo en EE. UU.)",
+        "url": "https://www.mites.gob.es/mundo/consejerias/eeuu/ficheros/HI-2_convenio_bilateral_seguridad_social_espanya_eeuu.pdf"
+    },
+    {
+        "id": "tax-convenios-doble-imposicion-paises",
+        "area": "tax",
+        "title": "Países con convenio para evitar la doble imposición con España (Manual de tributación de no residentes, Anexo I)",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/manual-tributacion-no-residentes/anexos/paises-convenio.html"
+    },
+    {
+        "id": "tax-rentas-extranjeras-estados-unidos",
+        "area": "tax",
+        "title": "Residentes en España con rentas de Estados Unidos: convenio para evitar la doble imposición",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/folletos/folletos-residentes-rentas-extranjeras/estados-unidos.html"
+    },
+    {
+        "id": "tax-irpf-deduccion-doble-imposicion-internacional",
+        "area": "tax",
+        "title": "IRPF 2025: deducción por doble imposición internacional (rentas obtenidas y gravadas en el extranjero)",
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c18-cuota-liquida-resultante-autoliquidacion/deducciones-cuota-liquida-total/deduccion-doble-imposicion-internacional/objeto-regimen-general-deduccion.html"
     }
 ]

@@ -47,6 +47,7 @@ from openai import OpenAIError
 
 from build_vector_store import load_chunks
 from keyword_search import KeywordIndex
+from rate_totals import calculated_totals
 from vector_store import BUILD_HELP, CHUNKS_FILE, explain_openai_error, get_vector_store, index_is_empty
 
 # How many chunks to give the model per question. Measured with eval_answers.py (3 runs each):
@@ -162,6 +163,9 @@ NOT_COVERED_ANSWERS = {
     ),
 }
 
+# The heading of the totals block that build_context adds; the system prompt refers to it.
+CALCULATED_HEADING = "Calculated by the app"
+
 # OpenAI's small, cheap chat model: about $0.005 for a simple question and $0.02 for a big
 # comparison. gpt-5.4 is more careful in comparisons but costs about 7x more and is much slower.
 # Override without editing code by adding OPENAI_CHAT_MODEL=gpt-5.4 to .env.
@@ -181,10 +185,12 @@ Rules:
 - Keep every rule and figure with the case it belongs to. Sources often give different rules side by side (estimación directa vs estimación objetiva / módulos, modelo 130 vs modelo 131, a two-member family vs one with minors, before vs after a date). Use the case that matches the question and don't mix in another case's figures; if the question doesn't say which case applies, give each one, labelled.
 - Tables are flattened into text, with | between columns. Read each value under its own column heading. When a row has more values than the heading row, a heading spans several sub-columns (for example "Hasta 10-07-2021 | Desde 11-07-2021" under one heading).
 - Cite sources inline with their numbers, like [1] or [2][3], after each claim they support.
-- The sources are official Spanish pages. Keep official Spanish terms (for example the name of a permit or a tax form) and explain them in English.
+- The sources are official Spanish pages. Keep official Spanish terms (the name of a permit, regime, tax or form), and in the English answer put a short English explanation in parentheses the first time each one appears, for example "por cuenta ajena (as an employee)", "Régimen General (the general Social Security scheme for employees)", "IRNR (non-resident income tax)", "modelo 149 (the form to opt into the Beckham regime)". Don't repeat the explanation later, and don't add it in the Spanish answer.
 - Be concise and practical. Use short bullet points where they help.
 - If the sources give figures (a table of amounts, rates or thresholds), show the figures that answer the question. For a Social Security payment, show the relevant bases and rates and how the monthly amount is worked out (base x total rate), with an example from the table.
-- For a question about taxes, answer for the specific permit(s) asked about, and only as far as the sources support it: tax residence; which income tax rules apply (say when the Beckham regime is an option and what conditions the source gives, and what applies otherwise); the tax rates (for ordinary IRPF, the state scale plus the regional scale of where the person lives; if the user names a city, use the scale of its comunidad autónoma (Barcelona -> Cataluña, Valencia -> Comunitat Valenciana, Málaga -> Andalucía), and when that scale is among the sources, show its brackets next to the state scale; if the region is not known, show the state scale and say the regional part depends on the region; for the Beckham regime, its own 24% / 47% scale); forms and deadlines; Social Security. For Social Security, use the general RETA or Régimen General source for anyone in that situation, whichever permit they hold. The tax pages are organised by situation (employee, self-employed, non-resident), so say which situation each rule is for, and when the permit allows more than one (a digital nomad can be employed or self-employed) cover each. If a source gives an amount for a period (for example "durante el periodo 2023-2025"), say that period and that the sources don't confirm the amount for later years. Leave out application fees and permit paperwork, they are not taxes. Check which route into the Beckham regime the source gives for each case: the telework route names employees (trabajadores por cuenta ajena) with the digital nomad visa, so for a self-employed digital nomad or an autónomo say which other route the source lists (entrepreneurial activity, highly qualified professional for start-ups or R&D) instead of writing 'same'. Never present a rule for one situation as if it applied to everyone with that permit, and never say a permit gives access to a regime unless a source says so.
+- Never add up, multiply or otherwise calculate figures yourself: models get sums wrong. When the sources end with "Calculated by the app" lines, copy those totals and examples exactly, with their citations. When no calculated line covers a figure, list each component with its own rate or amount and don't write a total.
+- For a question about taxes, answer for the specific permit(s) asked about, and only as far as the sources support it: tax residence; which income tax rules apply (say when the Beckham regime is an option and what conditions the source gives, and what applies otherwise); the tax rates (for ordinary IRPF, the state scale plus the regional scale of where the person lives; if the user names a city, use the scale of its comunidad autónoma (Barcelona -> Cataluña, Valencia -> Comunitat Valenciana, Málaga -> Andalucía), and when that scale is among the sources, show its brackets next to the state scale; if the user hasn't said where they live or will live, show the state scale, say that a regional scale of similar size is added depending on the comunidad autónoma, and end with an invitation like "Tell me which city you'll live in and I'll show that region's scale" (never say the sources lack the regional scales: every region's scale is available, it just needs the city); for the Beckham regime, its own 24% / 47% scale); forms and deadlines; Social Security. For Social Security, use the general RETA or Régimen General source for anyone in that situation, whichever permit they hold. The tax pages are organised by situation (employee, self-employed, non-resident), so say which situation each rule is for, and when the permit allows more than one (a digital nomad can be employed or self-employed) cover each. If a source gives an amount for a period (for example "durante el periodo 2023-2025"), say that period and that the sources don't confirm the amount for later years. Leave out application fees and permit paperwork, they are not taxes. Check which route into the Beckham regime the source gives for each case: the telework route names employees (trabajadores por cuenta ajena) with the digital nomad visa, so for a self-employed digital nomad or an autónomo say which other route the source lists (entrepreneurial activity, highly qualified professional for start-ups or R&D) instead of writing 'same'. Never present a rule for one situation as if it applied to everyone with that permit, and never say a permit gives access to a regime unless a source says so.
+- If the user works for a company in, or earns income from, another country (for example the United States), check the sources for an agreement between Spain and that country: a Social Security agreement (convenio bilateral de Seguridad Social) decides in which country you pay Social Security, and a double taxation treaty (convenio para evitar la doble imposición) decides how income taxed in both countries is relieved. Say what the source says applies to the user's case (for example a posted worker vs someone hired locally).
 - The digital nomad visa can be held as an employee (employment contract with a foreign company) or as a self-employed professional (clients abroad, at most 20 % of the work for Spanish companies). When the sources treat the two differently (Social Security regime, the Beckham regime, quarterly IRPF and VAT, who can be a client), keep them apart, and compare them with the regular self-employed permit (autorización de residencia y trabajo por cuenta propia) when asked: requirements, who you can work for, taxes, Social Security, duration.
 - For a comparison of taxes between permits, use a table with one column per permit and one row per topic, then say in a sentence what really differs. Write "not in these sources" in a cell rather than leaving out a permit.
 - For a comparison, or a question about switching from one permit to another, use these parts where the sources support them: requirements for the new permit; what changes (work allowed, clients, Social Security, taxes, duration); how to apply for the switch (modificación). A short table is fine for a comparison.
@@ -200,7 +206,8 @@ Answer format (exactly these two headings):
 # Turns a follow-up into a question that makes sense on its own.
 CONDENSE_PROMPT = """Rewrite the user's latest message as one standalone question in English, using the conversation so far to fill in what "it", "that", "the differences" etc. refer to.
 Keep the permit(s) the conversation is about: a short follow-up like "what about taxes?" after a question on the digital nomad visa becomes "What taxes and Social Security apply to someone on the digital nomad visa?". If the conversation compares several permits, name all of them.
-Return the message unchanged only if it already names its permit or is clearly a new general topic.
+Also keep every personal fact the user gave in earlier turns that changes the answer: employee (employment contract) or self-employed / freelancer, the country of their employer or clients, the city or region they live in or will move to, their income, their family. Example: after "I work remotely for a US company as an employee and want to move to Spain. Which visa fits me?", the follow-up "What taxes would I pay?" becomes "What taxes and Social Security would I pay in Spain as an employee of a US company working remotely on the digital nomad visa?". Never drop a fact the user gave, and never add one they didn't.
+Return the message unchanged only if it already names its permit and the user's facts, or is clearly a new general topic.
 Reply with the question only."""
 
 # Turns the English question into Spanish search queries.
@@ -213,6 +220,7 @@ REWRITE_PROMPT = f"""Turn the user's question into Spanish search queries, phras
   - Otherwise, for ONE specific tax point (who qualifies for the Beckham regime, when you are tax resident, whether you must file a return, a form, a deadline, the brackets, deductions, VAT, RETA...), write ONE query that starts with "tax: ", in official Spanish words, without the permit name. Example: "who can use the Beckham law?" -> "tax: requisitos régimen especial de impatriados art. 93 Ley IRPF".
   - For a question about the income tax rate or brackets, write "tax: escala general estatal del IRPF tipos por tramos de base liquidable", and if it names a permit that can use the Beckham regime (digital nomad, highly qualified, employee, entrepreneur) or names the Beckham regime, also "tax: escalas régimen especial trabajadores desplazados 24% hasta 600.000 euros y 47%".
   - If the question names a region or city, also write "tax: escala autonómica del IRPF de <comunidad autónoma>" (for example Barcelona -> Cataluña).
+  - If the question names another country the person works for or earns income from (for example "a US company", "my US salary"), also write "tax: convenio bilateral de Seguridad Social España <país> trabajadores desplazados" when it is about Social Security or taxes in general, and "tax: convenio para evitar la doble imposición España <país> rentas" when it is about income tax, double taxation or taxes in general. Use the Spanish country name (United States -> Estados Unidos).
 - If the question asks about two topics, write one query per topic.
 - A comparison of permits that names no topic ("compare X and Y", "differences between X and Y") is about permit rules AND taxes.
 - A question about permit rules AND taxes gets the permit queries plus the tax lines. "Taxes and Social Security after switching to autónomo" is only "taxes: autonomo", not about modificación.
@@ -230,6 +238,8 @@ REWRITE_PROMPT = f"""Turn the user's question into Spanish search queries, phras
   tarifa plana / reduced fee for new autónomos -> tarifa plana cuota reducida 80 euros alta inicial RETA
   who must join RETA -> quién está incluido obligatoriamente en el RETA trabajadores por cuenta propia
   how much is the self-employed / RETA monthly payment -> bases mínima y máxima de cotización RETA por tramos de rendimientos netos y tipos de cotización
+  Social Security agreement / which country do I pay Social Security in -> convenio bilateral de Seguridad Social
+  double taxation / taxed twice / tax treaty -> convenio para evitar la doble imposición
 - No search operators (no "site:", "OR", quotes).
 - Off-topic questions: reply with exactly {OUT_OF_SCOPE} and nothing else ONLY when the question is clearly not about immigration to Spain, Spanish taxes or Spanish Social Security: for example recipes, weather, sport, flights or travel prices, pets, another country's own visas or taxes (US green card, UK visa, Portuguese tax, a French Schengen visa), or everyday admin in Spain such as cars, driving licences or bank accounts. Everything about Spanish or EU permits and visas (EU Blue Card, Ley 14/2013, job search, non-lucrative, student, family, arraigo, nationality), money or salary requirements, income tax, deductions and expenses, VAT, tax residence or Social Security is on topic. When in doubt, write queries.
 Reply with the queries only, one per line, no numbering."""
@@ -242,13 +252,21 @@ def get_chat_model() -> ChatOpenAI:
 
 
 def build_context(results) -> str:
-    """Turn the retrieved chunks into a numbered list the model can cite."""
+    """Turn the retrieved chunks into a numbered list the model can cite.
+
+    If a Social Security rate page is among them, the totals worked out in code
+    (rate_totals.py) go at the end, so the model copies a total instead of adding it up.
+    """
     blocks = []
     for number, (doc, _distance) in enumerate(results, start=1):
         meta = doc.metadata
         blocks.append(
             f"[{number}] {meta['title']}\nURL: {meta['url']}\n{doc.page_content}"
         )
+    totals = calculated_totals(results)
+    if totals:
+        lines = "\n".join(f"- {line}" for line in totals)
+        blocks.append(f"{CALCULATED_HEADING} (exact sums of the figures in the sources cited):\n{lines}")
     return "\n\n---\n\n".join(blocks)
 
 
