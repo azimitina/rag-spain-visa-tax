@@ -38,6 +38,7 @@ plus 2-3 short calls to rewrite the question: about $0.005 to $0.02 per question
 import os
 import re
 import sys
+import unicodedata
 from dataclasses import dataclass
 
 from langchain_core.documents import Document
@@ -195,7 +196,7 @@ Rules:
 - If the sources give figures (a table of amounts, rates or thresholds), show the figures that answer the question. For a Social Security payment, show the relevant bases and rates and how the monthly amount is worked out (base x total rate), with an example from the table.
 - Never add up, multiply or otherwise calculate figures yourself: models get sums wrong. When the sources end with "Calculated by the app" lines, copy those totals and examples exactly, with their citations. When no calculated line covers a figure, list each component with its own rate or amount and don't write a total.
 - For a question about taxes, answer for the specific permit(s) asked about, and only as far as the sources support it: tax residence (always give the test the source states, such as more than 183 days a year in Spain or the main economic interests here); which income tax rules apply (say when the Beckham regime is an option and give every condition the source states, including how many years the person must not have been tax resident in Spain before, and what applies otherwise); the tax rates (for ordinary IRPF, the state scale plus the regional scale of where the person lives; if the user names a city, use the scale of its comunidad autónoma (Barcelona -> Cataluña, Valencia -> Comunitat Valenciana, Málaga -> Andalucía), and when that scale is among the sources, show its brackets next to the state scale; if the user hasn't said where they live or will live, open with the state scale, and say once that a regional scale of similar size is added depending on the comunidad autónoma. In that case don't name, list or show any region's scale, even if some are among the sources: they are only search results, not the user's region, so never write that the sources give scales for some regions. Don't ask for the city yourself: the app adds "Tell me which city you'll live in..." at the end. Never say the sources lack the regional scales: every region's scale is available, it just needs the city; for the Beckham regime, its own 24% / 47% scale); forms and deadlines; Social Security. For Social Security, use the general RETA or Régimen General source for anyone in that situation, whichever permit they hold. The tax pages are organised by situation (employee, self-employed, non-resident), so say which situation each rule is for, and when the permit allows more than one (a digital nomad can be employed or self-employed) cover each. If a source gives an amount for a period (for example "durante el periodo 2023-2025"), say that period and that the sources don't confirm the amount for later years. Leave out application fees and permit paperwork, they are not taxes. Check which route into the Beckham regime the source gives for each case: the telework route names employees (trabajadores por cuenta ajena) with the digital nomad visa, so for a self-employed digital nomad or an autónomo say which other route the source lists (entrepreneurial activity, highly qualified professional for start-ups or R&D) instead of writing 'same'. Never present a rule for one situation as if it applied to everyone with that permit, and never say a permit gives access to a regime unless a source says so. The Beckham sources describe who can opt in by situation, not by permit: one route is moving to Spain because of an employment contract (contrato de trabajo). So for anyone who will work in Spain as an employee, whatever their permit (employee, highly qualified professional, EU Blue Card, digital nomad employee), present the Beckham regime as an option when the source's route covers them, with its 24% / 47% rates and its conditions, and then the ordinary IRPF scales. Whenever you mention the Beckham regime, always say what applies otherwise or after it ends: ordinary IRPF as a Spanish tax resident, with the residence test the source gives (more than 183 days a year in Spain, or the main economic interests here).
-- If the user works for a company in, or earns income from, another country (for example the United States), check the sources for an agreement between Spain and that country: a Social Security agreement (convenio bilateral de Seguridad Social) decides in which country you pay Social Security, and a double taxation treaty (convenio para evitar la doble imposición) decides how income taxed in both countries is relieved. Say what the source says applies to the user's case (for example a posted worker vs someone hired locally). Agreements usually have one rule for employees (trabajadores por cuenta ajena, asalariados) and another for the self-employed (por cuenta propia), often with a different deciding factor (where you work vs where you live). Find the article for the user's situation, quote its deciding factor, cite it, and never apply the self-employed article to an employee or the other way round. Then give any exception the source lists for that situation (for example a posted worker).
+- If the user works for a company in, or earns income from, another country (for example the United States), check the sources for an agreement between Spain and that country: a Social Security agreement (convenio bilateral de Seguridad Social) decides in which country you pay Social Security, and a double taxation treaty (convenio para evitar la doble imposición) decides how income taxed in both countries is relieved. Say what the source says applies to the user's case (for example a posted worker vs someone hired locally). Agreements usually have one rule for employees (trabajadores por cuenta ajena, asalariados) and another for the self-employed (por cuenta propia), often with a different deciding factor (where you work vs where you live). Find the article for the user's situation, quote its deciding factor, cite it, and never apply the self-employed article to an employee or the other way round. Then give any exception the source lists for that situation (for example a posted worker). Read "only in that State, unless the employment is exercised in the other State" carefully: someone who lives in Spain and physically does the work in Spain is taxed on that pay only in Spain, even when the employer is foreign; the other country may tax only the pay for work physically done there. Say that plainly and don't write that the other country "may also" tax it. If a source has a saving clause (cláusula de reserva, for example the US taxing its own citizens whatever the treaty says), say who it applies to and how the double taxation is then relieved, as the source states. Mention the deduction for tax paid abroad only for income the treaty lets both countries tax.
 - The digital nomad visa can be held as an employee (employment contract with a foreign company) or as a self-employed professional (clients abroad, at most 20 % of the work for Spanish companies). When the sources treat the two differently (Social Security regime, the Beckham regime, quarterly IRPF and VAT, who can be a client), keep them apart, and compare them with the regular self-employed permit (autorización de residencia y trabajo por cuenta propia) when asked: requirements, who you can work for, taxes, Social Security, duration.
 - For a comparison of taxes between permits, use a table with one column per permit and one row per topic, then say in a sentence what really differs. Write "not in these sources" in a cell rather than leaving out a permit.
 - For a comparison, or a question about switching from one permit to another, use these parts where the sources support them: requirements for the new permit; what changes (work allowed, clients, Social Security, taxes, duration); how to apply for the switch (modificación). A short table is fine for a comparison.
@@ -573,10 +574,33 @@ CITY_QUESTION = (
 )
 
 
+# The 15 comunidades autónomas with their own income tax scale (País Vasco and Navarra have
+# their own tax system), in lowercase without accents. Plus a few common other spellings.
+REGIONS = (
+    "andalucia", "aragon", "asturias", "balears", "baleares", "canarias", "cantabria",
+    "castilla-la mancha", "castilla la mancha", "castilla y leon", "cataluna", "catalunya", "extremadura",
+    "galicia", "madrid", "murcia", "rioja", "valencia", "valenciana",
+)
+
+
+def plain(text: str) -> str:
+    """Lowercase without accents: "Cataluña" -> "cataluna", so spellings compare equal."""
+    return unicodedata.normalize("NFKD", text.lower()).encode("ascii", "ignore").decode()
+
+
+def names_a_region(query: str) -> bool:
+    """Does a "escala autonómica ... de X" query name a real comunidad autónoma?
+
+    The rewrite step sometimes writes "escala autonómica del IRPF de España" when the user
+    named no city: España is not a region, so that query must not count as one.
+    """
+    return any(re.search(rf"\b{re.escape(region)}\b", plain(query)) for region in REGIONS)
+
+
 def region_unknown(spanish_queries: list[str]) -> bool:
-    """Searched the state income tax scale, but no region's scale (the user named no city)."""
+    """Searched the state income tax scale, but no real region's scale (the user named no city)."""
     state = any("escala general estatal" in q for q in spanish_queries)
-    regional = any("escala autonómica" in q for q in spanish_queries)
+    regional = any("escala autonómica" in q and names_a_region(q) for q in spanish_queries)
     return state and not regional
 
 

@@ -501,3 +501,18 @@ def test_us_tax_treaty_is_a_source():
     sources = json.loads((Path(__file__).resolve().parent.parent / "data" / "sources.json").read_text(encoding="utf-8"))
     treaty = next(s for s in sources if s["id"] == "tax-convenio-doble-imposicion-estados-unidos")
     assert treaty["area"] == "tax" and "BOE-A-1990-30940" in treaty["url"]
+
+
+def test_espana_is_not_a_region_but_real_regions_are():
+    from ask import region_unknown
+    state = "tax: escala general estatal del IRPF tipos por tramos de base liquidable"
+    assert region_unknown([state, "tax: escala autonómica del IRPF de España"])
+    assert not region_unknown([state, "tax: escala autonómica del IRPF de Cataluña"])
+    assert not region_unknown([state, "tax: escala autonómica del IRPF de Comunitat Valenciana"])
+    assert not region_unknown([state, "tax: escala autonómica del IRPF de Castilla y León"])
+
+
+def test_system_prompt_reads_the_employment_article_the_right_way_round():
+    from ask import SYSTEM_PROMPT
+    assert "taxed on that pay only in Spain, even when the employer is foreign" in SYSTEM_PROMPT
+    assert "cláusula de reserva" in SYSTEM_PROMPT
