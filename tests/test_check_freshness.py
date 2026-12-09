@@ -30,6 +30,7 @@ def test_check_new_editions_reports_only_urls_that_exist():
 
 def test_fingerprint_ignores_spacing_but_not_words():
     assert fingerprint("Tipo  28,30\n por ciento") == fingerprint("Tipo 28,30 por ciento")
+    assert fingerprint("1988 ____9697") == fingerprint("1988 ____ 9697")  # pypdf 7.1 vs 7.3 spacing
     assert fingerprint("Tipo 28,30 por ciento") != fingerprint("Tipo 28,50 por ciento")
 
 

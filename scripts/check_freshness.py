@@ -58,8 +58,13 @@ class Finding:
 
 
 def fingerprint(text: str) -> str:
-    """A short hash of the text, ignoring differences in spacing."""
-    normalised = " ".join(text.split())
+    """A short hash of the text, ignoring all whitespace.
+
+    Spaces are left out completely, not just collapsed: a newer pypdf version read the same
+    BOE PDF with one extra space ("________ 9697"), which is a false "page changed". Words,
+    numbers and punctuation still count, so a real change to a rate or a rule is caught.
+    """
+    normalised = re.sub(r"\s+", "", text)
     return hashlib.sha256(normalised.encode("utf-8")).hexdigest()[:16]
 
 
