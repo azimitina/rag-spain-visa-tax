@@ -57,6 +57,7 @@ GLOSSARY = [
     (r"contingencias profesionales", "work accidents and occupational illness"),
     (r"cese de actividad", "cover if the business stops"),
     (r"formaci[oó]n profesional", "vocational training"),
+    (r"mecanismo (de )?equidad intergeneracional", "intergenerational equity mechanism"),
     (r"MEI", "intergenerational equity mechanism"),
     (r"IPREM", "a public income benchmark used for permit requirements"),
     (r"SMI", "the Spanish minimum wage"),
