@@ -337,13 +337,30 @@ def expand_tax_profiles(queries: list[str]) -> list[str]:
     return expanded[:MAX_SEARCHES]
 
 
+BECKHAM_SCALE = "tax: escalas régimen especial trabajadores desplazados 24% hasta 600.000 euros y 47%"
+EMPLOYEE_WORDS = re.compile(r"\b(employee|employed|employer|employment|salary|wage|job|contrato de trabajo|cuenta ajena)\b", re.IGNORECASE)
+
+
+def add_beckham_scale(question: str, queries: list[str]) -> list[str]:
+    """An employee asking about income tax rates also gets the Beckham scale searched.
+
+    The rewrite prompt asks for this, but the model often forgets, and then the answer
+    leaves out the Beckham option (24% up to €600,000) that an employee moving to Spain may have.
+    """
+    asks_rates = any("escala general estatal" in q for q in queries)
+    has_beckham = any("régimen especial" in q or "impatriados" in q for q in queries)
+    if asks_rates and not has_beckham and EMPLOYEE_WORDS.search(question):
+        return [*queries, BECKHAM_SCALE]
+    return queries
+
+
 def to_spanish_queries(question: str, llm) -> list[str]:
     """The Spanish searches for the question, or [] if the question is off-topic."""
     response = llm.invoke([SystemMessage(REWRITE_PROMPT), HumanMessage(question)])
     queries = parse_queries(response.content)
     if any(q.strip(" .").upper() == OUT_OF_SCOPE for q in queries):
         return []
-    return expand_tax_profiles(queries) or [question]
+    return add_beckham_scale(question, expand_tax_profiles(queries)) or [question]
 
 
 def best_similarity(results) -> float | None:
@@ -371,7 +388,7 @@ def check_coverage(spanish_queries: list[str], results) -> str:
 DECLINE_START = re.compile(
     r"\s*(I don['’]t know"
     r"|I can(not|['’]t) (answer|calculate|tell|say|give|confirm)"
-    r"|(The|These) (official )?(sources|pages)( (provided|given|here|shown|above))? (do not|don['’]t|does not|doesn['’]t) "
+    r"|(The|These) (official )?(sources|pages)( (you )?(provided|given|here|shown|above))? (do not|don['’]t|does not|doesn['’]t) "
     r"(cover|include|contain|mention|say|give|answer))",
     re.IGNORECASE,
 )

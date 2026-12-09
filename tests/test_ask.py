@@ -522,3 +522,16 @@ def test_rewrite_prompt_routes_non_residents_and_the_us_saving_clause():
     from ask import REWRITE_PROMPT
     assert "tax: tipos de gravamen IRNR no residentes" in REWRITE_PROMPT
     assert "cláusula de reserva" in REWRITE_PROMPT
+
+
+def test_an_employee_asking_about_rates_also_gets_the_beckham_scale():
+    from ask import BECKHAM_SCALE, add_beckham_scale
+    state = ["tax: escala general estatal del IRPF tipos por tramos de base liquidable"]
+    assert add_beckham_scale("I'll earn a €60,000 salary as an employee in Spain. How much tax?", state) == [*state, BECKHAM_SCALE]
+    assert add_beckham_scale("What are the income tax brackets?", state) == state
+    assert add_beckham_scale("I'm an employee, what are the rates?", [*state, BECKHAM_SCALE]) == [*state, BECKHAM_SCALE]
+
+
+def test_the_sources_you_provided_counts_as_a_decline():
+    from ask import model_said_dont_know
+    assert model_said_dont_know("## English\nThe sources you provided do not include the wealth tax rates.\n\n## Español\nNo.")
