@@ -542,7 +542,7 @@ def test_a_reta_answer_without_the_total_gets_the_calculated_one():
     from ask import add_missing_total
     from rate_totals import RETA_SOURCE
     results = [(make_doc(f"{RETA_SOURCE}#0", RETA_SOURCE), 0.2)]
-    answer = "## English\nRates: 28.30% + 1.30% ... [1]\n\n## Español\nTipos: 28,30 % ... [1]"
+    answer = "## English\nRETA rates: 28.30% + 1.30% ... [1]\n\n## Español\nTipos del RETA: 28,30 % ... [1]"
     english, spanish = add_missing_total(answer, results).split("## Español")
     assert "Total RETA contribution rate (calculated by the app): 31.50%" in english
     assert "31,50" in spanish
@@ -555,3 +555,11 @@ def test_social_security_agreements_get_the_general_rule_first():
     from ask import REWRITE_PROMPT, SYSTEM_PROMPT
     assert "legislación aplicable trabajador por cuenta ajena empleado en el territorio" in REWRITE_PROMPT
     assert "Always give that general rule first" in SYSTEM_PROMPT
+
+
+def test_the_reta_total_is_not_added_to_an_answer_that_doesnt_give_reta_rates():
+    from ask import add_missing_total
+    from rate_totals import RETA_SOURCE
+    results = [(make_doc(f"{RETA_SOURCE}#0", RETA_SOURCE), None)]  # found by keyword search
+    employee = "## English\nAs an employee you are in the Régimen General [1].\n\n## Español\nRégimen General [1]."
+    assert add_missing_total(employee, results) == employee
