@@ -8,8 +8,8 @@ Each column has matching test questions in `scripts/eval_retrieval.py` (the `REQ
 
 | Visa / permit | Requirements | Switching to or from it | Family | Taxes and Social Security | Duration and renewal |
 |---|---|---|---|---|---|
-| Digital nomad (teletrabajador internacional) | ✓ UGE teletrabajadores, documentación titular, FAQ | ✓ UGE FAQ (switch at any time if you meet the new permit's rules), Hoja 55 | ✓ UGE documentación familiares | ✓ Beckham (manual + cuadro resumen + 24% / 47% scale), modelo 149, IRPF brackets, Seguridad Social RETA (who must join, 2026 rates), Spain–US Social Security agreement, double taxation treaty list and US income guide, deduction for tax paid abroad | ✓ UGE FAQ, Ley 14/2013 (BOE) |
-| Employee (cuenta ajena) | ✓ Hoja 12 | ✓ Hoja 55, 55 bis | ✓ Hoja 8 (reagrupación) | ✓ Renta 2025, IRPF brackets (state + every region), Beckham, tax residence, Seguridad Social régimen general (2026 rates), Spain–US Social Security agreement, double taxation treaties | ✓ Hoja 12, 13 |
+| Digital nomad (teletrabajador internacional) | ✓ UGE teletrabajadores, documentación titular, FAQ | ✓ UGE FAQ (switch at any time if you meet the new permit's rules), Hoja 55 | ✓ UGE documentación familiares | ✓ Beckham (manual + cuadro resumen + 24% / 47% scale), modelo 149, IRPF brackets, Seguridad Social RETA (who must join, 2026 rates), Spain–US Social Security agreement, Spain–US tax treaty (salaries taxed where the work is done), double taxation treaty list and US income guide, deduction for tax paid abroad | ✓ UGE FAQ, Ley 14/2013 (BOE) |
+| Employee (cuenta ajena) | ✓ Hoja 12 | ✓ Hoja 55, 55 bis | ✓ Hoja 8 (reagrupación) | ✓ Renta 2025, IRPF brackets (state + every region), Beckham, tax residence, Seguridad Social régimen general (2026 rates), Spain–US Social Security agreement, Spain–US tax treaty, double taxation treaties | ✓ Hoja 12, 13 |
 | Self-employed (autónomo, cuenta propia) | ✓ Hoja 14 | ✓ Hoja 55, 55 bis | ✓ Hoja 8 | ✓ AEAT actividades económicas (IRPF, modelo 130, IVA, retenciones), IRPF brackets, Seguridad Social RETA (2026 rates, tarifa plana €80/month for 2023–2025), VAT for clients abroad | ✓ Hoja 14, 15 |
 | Highly qualified / EU Blue Card | ✓ Hoja 66, UGE, salary threshold | ✓ Hoja 55 | ~ Hoja 66 (to check), Ley 14/2013 | ✓ Beckham | ✓ Hoja 66, Ley 14/2013 |
 | Entrepreneur (innovative business) | ✓ UGE emprendedores, Ley 14/2013 | ✓ UGE FAQ / Ley 14/2013 | ✓ Ley 14/2013 | ✓ Beckham (entrepreneurs since 2023) | ✓ Ley 14/2013 |
@@ -27,7 +27,7 @@ Each column has matching test questions in `scripts/eval_retrieval.py` (the `REQ
 - **Student tax treaty exemption:** only in tax treaties, not on an AEAT summary page.
 - **UGE "desempleo" criteria PDF:** the official link points to the investor-visa repeal PDF instead.
 - **Social Security agreements with countries other than the US:** only the Spain–US sheet is indexed. The Seguridad Social page that lists every bilateral agreement is on seg-social.es, which blocks scripts, so it would have to be hand-saved in `data/manual/`.
-- **Double taxation for countries other than the US:** the treaty list says which countries have a treaty, but only the US has a guide on how its income is taxed.
+- **Double taxation for countries other than the US:** the treaty list says which countries have a treaty, but only the US has a guide on how its income is taxed and its full treaty text.
 - **MEI rate for employees:** the Régimen General page names the intergenerational equity mechanism (MEI) but gives no rate, so the employee totals in `scripts/rate_totals.py` leave it out and say so.
 - **Tarifa plana amount for 2026:** the law leaves it to the yearly budget law, and the Seguridad Social page still shows the 2023–2025 figure (€80/month).
 

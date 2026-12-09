@@ -1,0 +1,56 @@
+from glossary import explain_spanish_terms, explain_terms
+
+
+def test_adds_english_after_the_first_unexplained_mention():
+    text = "Opt in with modelo 149 [3]. Later, modelo 149 is filed again."
+    assert explain_terms(text) == (
+        "Opt in with modelo 149 (the form to opt into the Beckham regime) [3]. Later, modelo 149 is filed again."
+    )
+
+
+def test_the_three_terms_from_the_retest_get_english():
+    english = explain_terms(
+        "You pay Impuesto sobre la Renta de no Residentes at 24%. Use modelo 149. "
+        "The scale depends on the comunidad autónoma."
+    )
+    assert "Impuesto sobre la Renta de no Residentes (non-resident income tax)" in english
+    assert "modelo 149 (the form to opt into the Beckham regime)" in english
+    assert "comunidad autónoma (autonomous region" in english
+
+
+def test_leaves_terms_the_model_already_explained():
+    text = "Régimen General (the general Social Security scheme for employees) applies. Later, Régimen General again."
+    assert explain_terms(text) == text
+
+
+def test_a_term_inside_parentheses_is_already_the_explanation():
+    text = "Non-resident income tax (IRNR) is 24%."
+    assert explain_terms(text) == text
+
+
+def test_an_acronym_in_parentheses_is_not_an_explanation():
+    english = explain_terms("**Impuesto sobre la Renta de no Residentes** (IRNR) is 24% [2].")
+    assert english == "**Impuesto sobre la Renta de no Residentes** (IRNR, non-resident income tax) is 24% [2]."
+
+
+def test_markdown_bold_stays_around_the_term():
+    assert explain_terms("Use **modelo 149**.") == "Use **modelo 149** (the form to opt into the Beckham regime)."
+
+
+def test_acronyms_match_whole_words_in_capitals_only():
+    text = "The smi of reta and SMIs."
+    assert explain_terms(text) == text
+
+
+def test_only_the_english_part_changes():
+    answer = "## English\nUse modelo 149 [1].\n\n## Español\nUsa el modelo 149 [1]."
+    english, spanish = explain_spanish_terms(answer).split("## Español")
+    assert "modelo 149 (the form" in english
+    assert spanish == "\nUsa el modelo 149 [1]."
+
+
+def test_reta_terms_get_english():
+    english = explain_terms("Your base de cotización in tramo 1 of the tabla reducida.")
+    assert "base de cotización (the amount" in english
+    assert "tramo 1 (income band)" in english
+    assert "tabla reducida (the reduced table" in english

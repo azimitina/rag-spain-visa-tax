@@ -47,17 +47,24 @@ def load_sources() -> list[dict]:
         return json.load(f)
 
 
-def download(url: str) -> requests.Response:
-    """Download one URL. If it fails, wait 5 seconds and try once more."""
-    try:
-        response = requests.get(url, headers=HEADERS, timeout=30)
-        response.raise_for_status()  # error if the page returned 404, 500, etc.
-    except requests.RequestException:
-        # Government servers sometimes have short hiccups (timeouts, SSL errors).
-        time.sleep(5)
-        response = requests.get(url, headers=HEADERS, timeout=30)
-        response.raise_for_status()
-    return response
+RETRY_WAITS = (5, 20)  # seconds to wait before the 2nd and 3rd try
+
+
+def download(url: str, wait=time.sleep) -> requests.Response:
+    """Download one URL, trying up to 3 times with growing pauses.
+
+    Government servers have short hiccups (timeouts, SSL errors, a 503 for a few seconds),
+    like a flaky API you'd wrap in a retry-with-backoff helper. The last error is raised.
+    """
+    for attempt_wait in (*RETRY_WAITS, None):
+        try:
+            response = requests.get(url, headers=HEADERS, timeout=30)
+            response.raise_for_status()  # error if the page returned 404, 500, etc.
+            return response
+        except requests.RequestException:
+            if attempt_wait is None:
+                raise
+            wait(attempt_wait)
 
 
 def is_pdf(response: requests.Response) -> bool:

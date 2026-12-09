@@ -76,3 +76,20 @@ def test_select_sources_only_keeps_the_given_ids_in_file_order():
     assert select_sources(sources, "c, a") == [{"id": "a"}, {"id": "c"}]
     with pytest.raises(SystemExit):
         select_sources(sources, "a,typo")
+
+
+def test_download_retries_twice_then_gives_up(monkeypatch):
+    import pytest
+    import requests
+
+    import download_sources
+    calls, waits = [], []
+
+    def flaky_get(url, **kwargs):
+        calls.append(url)
+        raise requests.ConnectionError("hiccup")
+
+    monkeypatch.setattr(download_sources.requests, "get", flaky_get)
+    with pytest.raises(requests.ConnectionError):
+        download_sources.download("https://example.gob.es", wait=waits.append)
+    assert len(calls) == 3 and waits == list(download_sources.RETRY_WAITS)

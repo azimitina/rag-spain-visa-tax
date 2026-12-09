@@ -443,6 +443,49 @@
       ]
     },
     {
+      "id": "us-salary-employee",
+      "group": "taxes",
+      "question": "I work remotely from Spain as an employee of a US company. Is my US salary taxed twice?",
+      "sources": [
+        "tax-convenio-doble-imposicion-estados-unidos",
+        "tax-rentas-extranjeras-estados-unidos"
+      ],
+      "facts": [
+        "Under the Spain–US tax treaty's article on employment income, a salary that a Spanish resident earns for work done in Spain can be taxed only in Spain, even if the employer is a US company.",
+        "The US can tax that salary only for work physically done in the US (and not even then for short stays of at most 183 days paid by a non-US employer).",
+        "A US citizen can still be taxed by the US on citizenship grounds (saving clause); that US tax gives no deduction in Spain, and the US must relieve the double taxation."
+      ]
+    },
+    {
+      "id": "salary-60k-no-city",
+      "group": "taxes",
+      "question": "I'll earn a €60,000 salary as an employee in Spain. How much income tax would I pay?",
+      "sources": [
+        "tax-irpf-escala-general-estatal",
+        "tax-irpf-escala-autonomica",
+        "tax-beckham-escalas"
+      ],
+      "facts": [
+        "Ordinary income tax (IRPF) for a resident uses the state scale, from 9.5% on the first €12,450 up to 24.5% above €300,000; €60,000 reaches the 18.5% band (€35,200 to €60,000).",
+        "A regional scale is added depending on the comunidad autónoma, and the answer asks once which city the person will live in, without listing the scales of regions the user didn't name.",
+        "As an employee moving to Spain the Beckham regime may be an option, taxing work income at 24% up to €600,000."
+      ]
+    },
+    {
+      "id": "spanish-terms-nonresident",
+      "group": "taxes",
+      "question": "Before I become tax resident, what income tax do I pay in Spain on Spanish income, and once I'm resident, does the rate depend on where I live?",
+      "sources": [
+        "tax-irnr-tipos-gravamen",
+        "tax-irpf-escala-autonomica"
+      ],
+      "facts": [
+        "Non-residents pay the non-resident income tax (Impuesto sobre la Renta de no Residentes, IRNR), and the English answer explains that name in English.",
+        "The general non-resident rate is 24% (19% for residents of other EU countries, Iceland and Norway).",
+        "Once resident, part of income tax is set by the comunidad autónoma where you live, and the English answer explains that term in English (Spain's autonomous region)."
+      ]
+    },
+    {
       "id": "region-unknown",
       "group": "taxes",
       "question": "What income tax rates would I pay in Spain as an employee?",
@@ -562,6 +605,24 @@
         "It answers for an employee of a foreign company: Social Security through the Régimen General (the company registers in Spain), not RETA, the self-employed regime.",
         "As an employee with the telework visa you can opt into the Beckham regime: 24% up to €600,000 and 47% above, if you were not tax resident in Spain in the previous five years.",
         "Otherwise ordinary income tax (IRPF) applies, as a tax resident once you spend more than 183 days a year in Spain."
+      ]
+    },
+    {
+      "id": "fu-us-salary-where",
+      "group": "follow_up",
+      "history": [
+        {
+          "question": "I work remotely from Spain as an employee of a US company. Is my US salary taxed twice?",
+          "answer": "## English\nAs a tax resident in Spain you pay income tax (IRPF) on your worldwide income, subject to the Spain–US double taxation treaty [1]. The treaty gives each country taxing rights by type of income [1].\n\n## Español\nComo residente fiscal en España pagas el IRPF por tu renta mundial, sin perjuicio del convenio para evitar la doble imposición entre España y Estados Unidos [1]. El convenio reparte el derecho a gravar según el tipo de renta [1]."
+        }
+      ],
+      "question": "So where do I pay income tax on it?",
+      "sources": [
+        "tax-convenio-doble-imposicion-estados-unidos"
+      ],
+      "facts": [
+        "Under the Spain–US tax treaty's article on employment income, a salary that a Spanish resident earns for work done in Spain can be taxed only in Spain, even if the employer is a US company.",
+        "The US can tax that salary only for work physically done in the US (and not even then for short stays of at most 183 days paid by a non-US employer)."
       ]
     },
     {

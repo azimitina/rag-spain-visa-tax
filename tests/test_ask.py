@@ -338,8 +338,9 @@ def test_system_prompt_leaves_arithmetic_to_the_code():
 
 def test_system_prompt_asks_for_the_city_instead_of_implying_a_gap():
     from ask import SYSTEM_PROMPT
-    assert "Tell me which city you'll live in" in SYSTEM_PROMPT
-    assert "never say the sources lack the regional scales" in SYSTEM_PROMPT
+    assert "Don't ask for the city yourself" in SYSTEM_PROMPT  # the app adds CITY_QUESTION
+    assert "never write that the sources give scales for some regions" in SYSTEM_PROMPT
+    assert "Never say the sources lack the regional scales" in SYSTEM_PROMPT
 
 
 def test_system_prompt_explains_spanish_terms_in_parentheses():
@@ -453,3 +454,134 @@ def test_city_question_is_added_only_when_no_region_was_searched():
     english, spanish = answer.split("## Español")
     assert english.rstrip().endswith(CITY_QUESTION[0])
     assert spanish.rstrip().endswith(CITY_QUESTION[1])
+
+
+def test_city_question_is_asked_once_even_if_the_model_asked_too():
+    from ask import CITY_QUESTION, add_city_question
+    answer = add_city_question(
+        "## English\nState scale [1]. A regional scale is added depending on which region you live in. "
+        "If you tell me your city, I can show that region's scale.\n\n"
+        "## Español\nEscala estatal [1].\n¿En qué ciudad vas a vivir?"
+    )
+    english, spanish = answer.split("## Español")
+    assert "If you tell me your city" not in english
+    assert "depending on which region you live in." in english  # the plain statement stays
+    assert english.count("city") == 1 and english.rstrip().endswith(CITY_QUESTION[0])
+    assert "¿En qué ciudad" not in spanish and spanish.rstrip().endswith(CITY_QUESTION[1])
+
+
+def test_removing_the_city_question_keeps_ordinary_sentences():
+    from ask import remove_own_city_question
+    text = "The sources say the regional scale depends on the comunidad autónoma [2]."
+    assert remove_own_city_question(text) == text
+
+
+def test_retrieve_leaves_out_single_region_scales_when_no_region_was_named():
+    state = make_doc("state#0", "tax-irpf-escala-general-estatal")
+    overview = make_doc("overview#0", "tax-irpf-escala-autonomica")
+    valencia = make_doc("valencia#0", "tax-irpf-escala-autonomica-valenciana")
+    hits = [(state, 0.2), (valencia, 0.3), (overview, 0.35)]
+
+    results = retrieve("english", ["escala general estatal"], FakeStore({"english": [], "escala general estatal": hits}))
+    assert [doc.metadata["chunk_id"] for doc, _ in results] == ["state#0", "overview#0"]
+
+    with_region = ["escala general estatal", "escala autonómica del IRPF de Comunitat Valenciana"]
+    store = FakeStore({"english": [], with_region[0]: hits, with_region[1]: [(valencia, 0.1)]})
+    assert "valencia#0" in [doc.metadata["chunk_id"] for doc, _ in retrieve("english", with_region, store)]
+
+
+def test_rewrite_prompt_searches_the_treaty_article_for_employee_pay():
+    from ask import REWRITE_PROMPT
+    assert "sueldos salarios y remuneraciones por razón de un empleo" in REWRITE_PROMPT
+
+
+def test_us_tax_treaty_is_a_source():
+    import json
+    from pathlib import Path
+    sources = json.loads((Path(__file__).resolve().parent.parent / "data" / "sources.json").read_text(encoding="utf-8"))
+    treaty = next(s for s in sources if s["id"] == "tax-convenio-doble-imposicion-estados-unidos")
+    assert treaty["area"] == "tax" and "BOE-A-1990-30940" in treaty["url"]
+
+
+def test_espana_is_not_a_region_but_real_regions_are():
+    from ask import region_unknown
+    state = "tax: escala general estatal del IRPF tipos por tramos de base liquidable"
+    assert region_unknown([state, "tax: escala autonómica del IRPF de España"])
+    assert not region_unknown([state, "tax: escala autonómica del IRPF de Cataluña"])
+    assert not region_unknown([state, "tax: escala autonómica del IRPF de Comunitat Valenciana"])
+    assert not region_unknown([state, "tax: escala autonómica del IRPF de Castilla y León"])
+
+
+def test_system_prompt_reads_the_employment_article_the_right_way_round():
+    from ask import SYSTEM_PROMPT
+    assert "taxed on that pay only in Spain, even when the employer is foreign" in SYSTEM_PROMPT
+    assert "cláusula de reserva" in SYSTEM_PROMPT
+    assert "Always include that exception with all of its conditions" in SYSTEM_PROMPT
+
+
+def test_rewrite_prompt_routes_non_residents_and_the_us_saving_clause():
+    from ask import REWRITE_PROMPT
+    assert "tax: tipos de gravamen IRNR no residentes" in REWRITE_PROMPT
+    assert "cláusula de reserva" in REWRITE_PROMPT
+
+
+def test_an_employee_asking_about_rates_also_gets_the_beckham_scale():
+    from ask import BECKHAM_SCALE, add_beckham_scale
+    state = ["tax: escala general estatal del IRPF tipos por tramos de base liquidable"]
+    assert add_beckham_scale("I'll earn a €60,000 salary as an employee in Spain. How much tax?", state) == [*state, BECKHAM_SCALE]
+    assert add_beckham_scale("What are the income tax brackets?", state) == state
+    assert add_beckham_scale("I'm an employee, what are the rates?", [*state, BECKHAM_SCALE]) == [*state, BECKHAM_SCALE]
+
+
+def test_the_sources_you_provided_counts_as_a_decline():
+    from ask import model_said_dont_know
+    assert model_said_dont_know("## English\nThe sources you provided do not include the wealth tax rates.\n\n## Español\nNo.")
+
+
+def test_a_reta_answer_without_the_total_gets_the_calculated_one():
+    from ask import add_missing_total
+    from rate_totals import RETA_SOURCE
+    results = [(make_doc(f"{RETA_SOURCE}#0", RETA_SOURCE), 0.2)]
+    answer = "## English\nRETA rates: 28.30% + 1.30% ... [1]\n\n## Español\nTipos del RETA: 28,30 % ... [1]"
+    english, spanish = add_missing_total(answer, results).split("## Español")
+    assert "Total RETA contribution rate (calculated by the app): 31.50%" in english
+    assert "31,50" in spanish
+    with_total = "## English\nThe total is 31.50% [1].\n\n## Español\nEl total es 31,50 % [1]."
+    assert add_missing_total(with_total, results) == with_total
+    assert add_missing_total(answer, [(make_doc("x#0", "other"), 0.2)]) == answer
+
+
+def test_social_security_agreements_get_the_general_rule_first():
+    from ask import REWRITE_PROMPT, SYSTEM_PROMPT
+    assert "legislación aplicable trabajador por cuenta ajena empleado en el territorio" in REWRITE_PROMPT
+    assert "Always give that general rule first" in SYSTEM_PROMPT
+
+
+def test_the_reta_total_is_not_added_to_an_answer_that_doesnt_give_reta_rates():
+    from ask import add_missing_total
+    from rate_totals import RETA_SOURCE
+    results = [(make_doc(f"{RETA_SOURCE}#0", RETA_SOURCE), None)]  # found by keyword search
+    employee = "## English\nAs an employee you are in the Régimen General [1].\n\n## Español\nRégimen General [1]."
+    assert add_missing_total(employee, results) == employee
+
+
+def test_a_chunk_that_starts_mid_sentence_gets_the_chunk_before_it():
+    from ask import add_next_chunks, starts_mid_sentence
+    before = Document(page_content="Artículo 4. 1. El trabajador por cuenta ajena ...", metadata={"chunk_id": "ss#14", "source_id": "ss"})
+    # Like the real index: the page title sits on top of every chunk (build_vector_store.py).
+    found = Document(page_content="Convenio SS\n\nsólo estará sometido a la legislación del Estado en cuyo territorio reside.",
+                     metadata={"chunk_id": "ss#15", "source_id": "ss", "title": "Convenio SS"})
+    chunks = {"ss#14": before, "ss#15": found}
+    expanded = add_next_chunks([(found, 0.2)], chunks.get, how_many=1)
+    assert [doc.metadata["chunk_id"] for doc, _ in expanded] == ["ss#14", "ss#15"]
+    assert starts_mid_sentence("sólo estará sometido")
+    assert not starts_mid_sentence("Artículo 5. Trabajadores desplazados")
+
+
+def test_the_reta_total_is_not_added_because_of_a_rate_shared_with_employees():
+    from ask import add_missing_total
+    from rate_totals import RETA_SOURCE
+    results = [(make_doc(f"{RETA_SOURCE}#0", RETA_SOURCE), None)]
+    employee = ("## English\nYou pay 6.35% plus 0.10% vocational training; self-employed workers go to RETA instead [1]."
+                "\n\n## Español\nPagas el 6,35 % [1].")
+    assert add_missing_total(employee, results) == employee
