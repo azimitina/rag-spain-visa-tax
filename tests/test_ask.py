@@ -585,3 +585,19 @@ def test_the_reta_total_is_not_added_because_of_a_rate_shared_with_employees():
     employee = ("## English\nYou pay 6.35% plus 0.10% vocational training; self-employed workers go to RETA instead [1]."
                 "\n\n## Español\nPagas el 6,35 % [1].")
     assert add_missing_total(employee, results) == employee
+
+
+def test_an_employee_with_us_income_gets_the_treaty_salary_article_searched():
+    from ask import add_treaty_salary_query
+    treaty = "tax: convenio para evitar la doble imposición España Estados Unidos rentas"
+    question = "What taxes and Social Security would I pay in Spain as an employee of a US company?"
+    queries = add_treaty_salary_query(question, ["taxes: x", treaty])
+    assert queries[-1].startswith("tax: convenio doble imposición España Estados Unidos sueldos salarios")
+    assert add_treaty_salary_query("Do I pay tax on US dividends?", [treaty]) == [treaty]
+    assert add_treaty_salary_query(question, ["tax: modelo 130"]) == ["tax: modelo 130"]
+
+
+def test_system_prompt_translates_alta_as_registration():
+    from ask import SYSTEM_PROMPT
+    assert '"alta" in Social Security or tax pages is registration' in SYSTEM_PROMPT
+    assert "never say they lack the article for the user's situation" in SYSTEM_PROMPT

@@ -599,12 +599,15 @@
       "sources": [
         "tax-regimen-impatriados-beckham",
         "tax-residencia-fiscal-persona-fisica",
-        "visa-uge-teletrabajadores-faqs"
+        "visa-uge-teletrabajadores-faqs",
+        "tax-convenio-doble-imposicion-estados-unidos"
       ],
       "facts": [
         "It answers for an employee of a foreign company: Social Security through the Régimen General (the company registers in Spain), not RETA, the self-employed regime.",
         "As an employee with the telework visa you can opt into the Beckham regime: 24% up to €600,000 and 47% above, if you were not tax resident in Spain in the previous five years.",
-        "Otherwise ordinary income tax (IRPF) applies, as a tax resident once you spend more than 183 days a year in Spain."
+        "Otherwise ordinary income tax (IRPF) applies, as a tax resident once you spend more than 183 days a year in Spain.",
+        "Under the Spain–US tax treaty's article on employee pay, the salary for work done from Spain is taxed only in Spain; the answer doesn't claim the sources lack that rule.",
+        "Social Security registration (alta) is translated by its meaning, never as \"high\"."
       ]
     },
     {
