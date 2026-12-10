@@ -601,3 +601,26 @@ def test_system_prompt_translates_alta_as_registration():
     from ask import SYSTEM_PROMPT
     assert '"alta" in Social Security or tax pages is registration' in SYSTEM_PROMPT
     assert "never say they lack the article for the user's situation" in SYSTEM_PROMPT
+
+
+def test_instruction_leaks_and_the_contracto_typo_are_removed():
+    from ask import clean_model_text
+    text = "A regional scale is added [developer rule; no table needed]. Your contracto de trabajo."
+    assert clean_model_text(text) == "A regional scale is added. Your contrato de trabajo."
+    assert clean_model_text("See [3] and [Developer rule applied; x].") == "See [3] and."
+
+
+def test_the_treaty_salary_rule_is_stated_for_a_us_employee():
+    from ask import TREATY_SOURCE, add_treaty_salary_rule
+    article = Document(page_content="Artículo 16 ... por razón de un empleo, sólo pueden someterse a imposición en ese Estado",
+                       metadata={"chunk_id": f"{TREATY_SOURCE}#40", "source_id": TREATY_SOURCE})
+    results = [(make_doc("x#0", "x"), 0.2), (article, 0.3)]
+    question = "What taxes would I pay in Spain as an employee of a US company?"
+    answer = ("## English\nIRPF applies [1]. The sources do not give a full Spain–US article-by-article rule for your salary.\n\n"
+              "## Español\nSe aplica el IRPF [1].")
+    english, spanish = add_treaty_salary_rule(question, answer, results).split("## Español")
+    assert "do not give" not in english
+    assert "taxed only in Spain [2]" in english and "tributa solo en España [2]" in spanish
+    ok = "## English\nYour salary is taxed only in Spain [2].\n\n## Español\nSolo en España [2]."
+    assert add_treaty_salary_rule(question, ok, results) == ok
+    assert add_treaty_salary_rule("What taxes does a freelancer pay?", answer, results) == answer

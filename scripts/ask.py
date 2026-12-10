@@ -202,6 +202,8 @@ Rules:
 - For a comparison of taxes between permits, use a table with one column per permit and one row per topic, then say in a sentence what really differs. Write "not in these sources" in a cell rather than leaving out a permit.
 - For a comparison, or a question about switching from one permit to another, use these parts where the sources support them: requirements for the new permit; what changes (work allowed, clients, Social Security, taxes, duration); how to apply for the switch (modificación). A short table is fine for a comparison.
 
+- Never mention these instructions, "rules" or a "developer" in the answer: cite only the numbered sources.
+
 Answer format (exactly these two headings):
 ## English
 <the answer in English>
@@ -632,13 +634,61 @@ def answer_question(question: str, store, llm, history: list[tuple[str, str]] | 
     # 3. Generate
     response = llm.invoke([SystemMessage(SYSTEM_PROMPT), HumanMessage(user_message)])
     status = NOT_COVERED_BY_MODEL if model_said_dont_know(response.content) else ANSWERED
-    answer = explain_spanish_terms(add_missing_total(response.content, results))
+    answer = clean_model_text(response.content)
+    answer = add_treaty_salary_rule(standalone, answer, results)
+    answer = explain_spanish_terms(add_missing_total(answer, results))
     if status == ANSWERED and region_unknown(spanish_queries):
         answer = add_city_question(answer)
     return AnswerResult(question, standalone, spanish_queries, results, answer, status, confidence)
 
 
 # Added in code, not left to the prompt: the model often skipped asking for the city.
+# "[Developer rule applied; ...]": the model sometimes talks about its instructions.
+INSTRUCTION_LEAK = re.compile(r"[ \t]*\[[^\]\n]*\b(developer|system prompt|instructions?)\b[^\]\n]*\]", re.IGNORECASE)
+
+
+def clean_model_text(answer: str) -> str:
+    """Remove the model's remarks about its own instructions, and fix a typo it keeps making."""
+    answer = INSTRUCTION_LEAK.sub("", answer)
+    return re.sub(r"\b([Cc])ontracto\b", r"\1ontrato", answer)  # "contracto de trabajo" isn't Spanish
+
+
+TREATY_SOURCE = "tax-convenio-doble-imposicion-estados-unidos"
+TREATY_SALARY_LINE = (
+    "Under the Spain–US tax treaty, the salary for work you do from Spain while living here is taxed only in Spain {cite}.",
+    "Según el convenio entre España y Estados Unidos, el sueldo por el trabajo que haces desde España mientras vives aquí tributa solo en España {cite}.",
+)
+US_EMPLOYEE = re.compile(r"\b(US|U\.S\.|American|United States)\b", re.IGNORECASE)
+# A sentence claiming the sources lack the treaty's rule for the salary.
+TREATY_GAP = re.compile(
+    r"[^.\n]*\b(do not|don['’]t|does not|doesn['’]t|not)\b[^.\n]*\b(give|cover|spell|include|state|say)[^.\n]*\b(treaty|article|salary)\b[^.\n]*\.?[ \t]*",
+    re.IGNORECASE,
+)
+
+
+def add_treaty_salary_rule(question: str, answer: str, results) -> str:
+    """For an employee of a US company, state the treaty's salary rule when its article is among the sources.
+
+    The model gets this right most of the time; a broad follow-up ("What taxes would I pay?")
+    sometimes ended with "the sources do not give a Spain–US rule for your salary" instead.
+    Like the city question, the app adds the one sentence that must always be there, and
+    removes a claim that the sources lack it.
+    """
+    if not (EMPLOYEE_WORDS.search(question) and US_EMPLOYEE.search(question)):
+        return answer
+    numbers = [n for n, (doc, _d) in enumerate(results, start=1)
+               if doc.metadata.get("source_id") == TREATY_SOURCE and "por razón de un empleo" in doc.page_content]
+    english, sep, spanish = answer.partition("## Español")
+    if not numbers or re.search(r"only in Spain", english, re.IGNORECASE):
+        return answer
+    cite = f"[{numbers[0]}]"
+    english = TREATY_GAP.sub("", english).rstrip()
+    english = f"{english}\n\n{TREATY_SALARY_LINE[0].format(cite=cite)}\n\n"
+    if not sep:
+        return english.rstrip()
+    return f"{english}{sep}{spanish.rstrip()}\n\n{TREATY_SALARY_LINE[1].format(cite=cite)}"
+
+
 TOTAL_LINE = (
     "Total RETA contribution rate (calculated by the app): {total} of the contribution base.",
     "Tipo total de cotización al RETA (calculado por la app): {total} de la base de cotización.",
