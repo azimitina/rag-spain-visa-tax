@@ -585,3 +585,42 @@ def test_the_reta_total_is_not_added_because_of_a_rate_shared_with_employees():
     employee = ("## English\nYou pay 6.35% plus 0.10% vocational training; self-employed workers go to RETA instead [1]."
                 "\n\n## Español\nPagas el 6,35 % [1].")
     assert add_missing_total(employee, results) == employee
+
+
+def test_an_employee_with_us_income_gets_the_treaty_salary_article_searched():
+    from ask import add_treaty_salary_query
+    treaty = "tax: convenio para evitar la doble imposición España Estados Unidos rentas"
+    question = "What taxes and Social Security would I pay in Spain as an employee of a US company?"
+    queries = add_treaty_salary_query(question, ["taxes: x", treaty])
+    assert queries[-1].startswith("tax: convenio doble imposición España Estados Unidos sueldos salarios")
+    assert add_treaty_salary_query("Do I pay tax on US dividends?", [treaty]) == [treaty]
+    assert add_treaty_salary_query(question, ["tax: modelo 130"]) == ["tax: modelo 130"]
+
+
+def test_system_prompt_translates_alta_as_registration():
+    from ask import SYSTEM_PROMPT
+    assert '"alta" in Social Security or tax pages is registration' in SYSTEM_PROMPT
+    assert "never say they lack the article for the user's situation" in SYSTEM_PROMPT
+
+
+def test_instruction_leaks_and_the_contracto_typo_are_removed():
+    from ask import clean_model_text
+    text = "A regional scale is added [developer rule; no table needed]. Your contracto de trabajo."
+    assert clean_model_text(text) == "A regional scale is added. Your contrato de trabajo."
+    assert clean_model_text("See [3] and [Developer rule applied; x].") == "See [3] and."
+
+
+def test_the_treaty_salary_rule_is_stated_for_a_us_employee():
+    from ask import TREATY_SOURCE, add_treaty_salary_rule
+    article = Document(page_content="Artículo 16 ... por razón de un empleo, sólo pueden someterse a imposición en ese Estado",
+                       metadata={"chunk_id": f"{TREATY_SOURCE}#40", "source_id": TREATY_SOURCE})
+    results = [(make_doc("x#0", "x"), 0.2), (article, 0.3)]
+    question = "What taxes would I pay in Spain as an employee of a US company?"
+    answer = ("## English\nIRPF applies [1]. The sources do not give a full Spain–US article-by-article rule for your salary.\n\n"
+              "## Español\nSe aplica el IRPF [1].")
+    english, spanish = add_treaty_salary_rule(question, answer, results).split("## Español")
+    assert "do not give" not in english
+    assert "taxed only in Spain [2]" in english and "tributa solo en España [2]" in spanish
+    ok = "## English\nYour salary is taxed only in Spain [2].\n\n## Español\nSolo en España [2]."
+    assert add_treaty_salary_rule(question, ok, results) == ok
+    assert add_treaty_salary_rule("What taxes does a freelancer pay?", answer, results) == answer
