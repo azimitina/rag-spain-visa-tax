@@ -655,8 +655,12 @@ def clean_model_text(answer: str) -> str:
 
 TREATY_SOURCE = "tax-convenio-doble-imposicion-estados-unidos"
 TREATY_SALARY_LINE = (
-    "Under the Spain–US tax treaty, the salary for work you do from Spain while living here is taxed only in Spain {cite}.",
-    "Según el convenio entre España y Estados Unidos, el sueldo por el trabajo que haces desde España mientras vives aquí tributa solo en España {cite}.",
+    "Under the Spain–US tax treaty, the salary for work you do from Spain while living here is taxed only in Spain {cite}. "
+    "Even work done physically in the US stays taxed only in Spain if you are there 183 days or less in any 12 months, "
+    "your employer isn't resident in the US, and the pay isn't borne by a US permanent establishment {cite}.",
+    "Según el convenio entre España y Estados Unidos, el sueldo por el trabajo que haces desde España mientras vives aquí tributa solo en España {cite}. "
+    "Incluso el trabajo hecho físicamente en Estados Unidos tributa solo en España si estás allí 183 días o menos en cualquier periodo de 12 meses, "
+    "tu empleador no es residente en Estados Unidos y la remuneración no la soporta un establecimiento permanente allí {cite}.",
 )
 US_EMPLOYEE = re.compile(r"\b(US|U\.S\.|American|United States)\b", re.IGNORECASE)
 # A sentence claiming the sources lack the treaty's rule for the salary.
