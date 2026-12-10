@@ -657,10 +657,10 @@ TREATY_SOURCE = "tax-convenio-doble-imposicion-estados-unidos"
 TREATY_SALARY_LINE = (
     "Under the Spain–US tax treaty, the salary for work you do from Spain while living here is taxed only in Spain {cite}. "
     "Even work done physically in the US stays taxed only in Spain if you are there 183 days or less in any 12 months, "
-    "your employer isn't resident in the US, and the pay isn't borne by a US permanent establishment {cite}.",
+    "your employer isn't resident in the US, and the pay isn't borne by a US permanent establishment {cite183}.",
     "Según el convenio entre España y Estados Unidos, el sueldo por el trabajo que haces desde España mientras vives aquí tributa solo en España {cite}. "
     "Incluso el trabajo hecho físicamente en Estados Unidos tributa solo en España si estás allí 183 días o menos en cualquier periodo de 12 meses, "
-    "tu empleador no es residente en Estados Unidos y la remuneración no la soporta un establecimiento permanente allí {cite}.",
+    "tu empleador no es residente en Estados Unidos y la remuneración no la soporta un establecimiento permanente allí {cite183}.",
 )
 US_EMPLOYEE = re.compile(r"\b(US|U\.S\.|American|United States)\b", re.IGNORECASE)
 # A sentence claiming the sources lack the treaty's rule for the salary.
@@ -686,11 +686,14 @@ def add_treaty_salary_rule(question: str, answer: str, results) -> str:
     if not numbers or re.search(r"only in Spain", english, re.IGNORECASE):
         return answer
     cite = f"[{numbers[0]}]"
+    exception = [n for n, (doc, _d) in enumerate(results, start=1)
+                 if doc.metadata.get("source_id") == TREATY_SOURCE and "183 días" in doc.page_content]
+    cite183 = f"[{exception[0]}]" if exception else cite
     english = TREATY_GAP.sub("", english).rstrip()
-    english = f"{english}\n\n{TREATY_SALARY_LINE[0].format(cite=cite)}\n\n"
+    english = f"{english}\n\n{TREATY_SALARY_LINE[0].format(cite=cite, cite183=cite183)}\n\n"
     if not sep:
         return english.rstrip()
-    return f"{english}{sep}{spanish.rstrip()}\n\n{TREATY_SALARY_LINE[1].format(cite=cite)}"
+    return f"{english}{sep}{spanish.rstrip()}\n\n{TREATY_SALARY_LINE[1].format(cite=cite, cite183=cite183)}"
 
 
 TOTAL_LINE = (
