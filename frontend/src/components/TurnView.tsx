@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { AnswerStatus, AskResponse, Source } from '../api'
-import { citedIn, sourceId } from '../citations'
+import { citedIn, hostOf, sourceId } from '../citations'
 import { AnswerText } from './AnswerText'
 
 export type View = 'both' | 'en' | 'es'
@@ -84,6 +84,11 @@ function Answer({ turnId, response, view }: { turnId: string; response: AskRespo
         </p>
       )}
       {!answered && <NotCovered status={status} confidence={confidence} />}
+      {view === 'es' && !answer_es && (
+        <p className="turn__rewritten" lang="es">
+          Esta respuesta no tiene versión en español, así que se muestra en inglés.
+        </p>
+      )}
       <div className={`sheet ${showEn && showEs ? 'sheet--both' : ''}`}>
         {showEn && (
           <section className="sheet__col" lang="en" aria-label="Answer in English">
@@ -177,12 +182,4 @@ function formatDate(isoDate: string) {
   return Number.isNaN(date.getTime())
     ? isoDate
     : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-}
-
-function hostOf(url: string) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '')
-  } catch {
-    return url
-  }
 }

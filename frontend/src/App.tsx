@@ -29,6 +29,8 @@ const newId = () => `t${Date.now().toString(36)}${Math.random().toString(36).sli
 export default function App() {
   const [turns, setTurns] = useState<Turn[]>([])
   const [view, setView] = useState<View>(loadView)
+  // Read out by screen readers when an answer arrives (errors already use role="alert").
+  const [announcement, setAnnouncement] = useState('')
   const controller = useRef<AbortController | null>(null)
 
   useEffect(() => localStorage.setItem('view', view), [view])
@@ -46,9 +48,11 @@ export default function App() {
 
   async function run(turn: Turn, history: HistoryTurn[]) {
     controller.current = new AbortController()
+    setAnnouncement('')
     try {
       const response = await askQuestion(turn.question, history, controller.current.signal)
       setTurns((list) => list.map((t) => (t.id === turn.id ? { ...t, status: 'done', response } : t)))
+      setAnnouncement(response.status === 'answered' ? 'Answer ready.' : 'No answer found for this question.')
     } catch (error) {
       if (controller.current?.signal.aborted) return
       const message = error instanceof AskError ? error.message : 'Something went wrong. Try again.'
@@ -82,6 +86,9 @@ export default function App() {
 
   return (
     <div className={`app ${started ? 'app--chat' : 'app--intro'}`}>
+      <p className="visually-hidden" role="status" aria-live="polite">
+        {announcement}
+      </p>
       <a className="skip-link" href="#question">
         Skip to the question box
       </a>

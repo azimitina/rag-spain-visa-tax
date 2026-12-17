@@ -1,7 +1,7 @@
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { Source } from '../api'
-import { CITE_PREFIX, citationIndex, linkCitations, sourceId } from '../citations'
+import { CITE_PREFIX, citationIndex, isTrustedLink, linkCitations, sourceId } from '../citations'
 
 interface Props {
   text: string
@@ -27,6 +27,8 @@ export function AnswerText({ text, sources, turnId, lang }: Props) {
           </a>
         )
       }
+      // A link to a site the sources don't come from stays plain text (see isTrustedLink).
+      if (!href || !isTrustedLink(href, sources)) return <span>{children}</span>
       return (
         <a href={href} target="_blank" rel="noopener noreferrer">
           {children}
