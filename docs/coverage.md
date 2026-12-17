@@ -34,7 +34,7 @@ Each column has matching test questions in `scripts/eval_retrieval.py` (the `REQ
 ## Hand-saved sources
 
 seg-social.es blocks scripts, so its pages were read in a browser and saved in `data/manual/`
-(RETA rates and who must join, régimen general rates, SMI and IPREM 2026). Update them by hand
+(RETA rates, who must join RETA, the reduced RETA fee and tarifa plana, and régimen general rates). Update them by hand
 when the rates change. The reduced RETA fee for new autónomos ("tarifa plana") comes from the Seguridad Social page
 (€80/month for 2023–2025; no official 2026 figure yet) and article 38 ter of Ley 20/2007, cut out
 of the long BOE text.

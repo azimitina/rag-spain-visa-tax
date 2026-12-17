@@ -33,14 +33,14 @@ Before search, every page is cut into small pieces ("chunks") so the model gets 
 | Page title on every chunk | e.g. "Hoja 14: Autorización inicial … por cuenta propia" | A chunk from the middle of a page still says which visa it is about |
 | Source details on every chunk | page id, title, URL, area | Used for the [1], [2] citations and links in each answer |
 
-The result is about 1,080 chunks (average about 810 characters). Each chunk gets a stable id (`source-id#number`), so rebuilding the database replaces chunks instead of duplicating them.
+The result is about 1,200 chunks (average about 810 characters). Each chunk gets a stable id (`source-id#number`), so rebuilding the database replaces chunks instead of duplicating them.
 
 ## How a question is answered
 
 1. **Understand the follow-up.** In chat mode, a short follow-up ("what about taxes?") is rewritten into a full question using the last few turns. The rewrite keeps the permit and the facts you gave about yourself (employee or self-employed, your employer's country, your city, your income), so "What taxes would I pay?" after "I work remotely for a US company as an employee…" is still answered for an employee of a US company.
 2. **Translate into official Spanish.** The English question becomes a few Spanish search queries using the terms the government pages use (for example *digital nomad* → *teletrabajador de carácter internacional*, *switch* → *modificación*). A switch gets one query for the switch and one for the new visa's requirements. A tax question is turned into the tax situations that fit the visa (digital nomad → Beckham regime, tax residence, RETA), and those searches only look at the tax pages, because the tax pages are organised by situation and don't name visas.
 3. **Search two ways.** Every query searches by meaning (OpenAI embeddings in a local Chroma database) and by exact words (keyword search, good for terms like "modelo 130" or "RETA").
-4. **Merge and balance.** The two result lists are merged into one ranking (Reciprocal Rank Fusion, with keyword lists counting half as much as meaning lists), with at most 3 pieces from the same page so one long page can't crowd out the rest. Then, for each of the 10 best pieces, the piece that follows it on the same page is added too: official pages often split a list of requirements over two pieces, and search tends to find only the first.
+4. **Merge and balance.** The two result lists are merged into one ranking (Reciprocal Rank Fusion, with keyword lists counting half as much as meaning lists), with at most 3 pieces from the same page so one long page can't crowd out the rest. The model gets the 10 best pieces, plus 2 more for each tax situation searched, up to 36. Then, for each of the 10 best pieces, the piece that follows it on the same page is added too (official pages often split a list of requirements over two pieces, and search tends to find only the first), and the piece before it when it starts mid-sentence, so the model sees where that rule begins.
 5. **Know when to say "I don't know".** The app answers "I don't know" instead of guessing when the question isn't about Spanish visas, permits, taxes or Social Security, or when even the closest official page is a weak match (similarity below 0.55). Both checks run before the answer is written, so they cost nothing extra. The web app marks these answers with a "No answer · Sin respuesta" stamp.
 6. **Answer.** The chat model answers only from those pieces, in English and Spanish, citing each one as [1], [2]… and listing the official pages at the end. Spanish terms get a short English explanation in parentheses the first time (*por cuenta ajena (as an employee)*). Social Security totals are added up in code (`scripts/rate_totals.py`, exact decimals from the official rates) and given to the model next to the sources, so it copies a total such as RETA's 31.50% instead of doing the sum itself, and the prompt tells it never to calculate. When the user hasn't said where they live, a tax answer shows the state income tax scale and asks for the city to add that region's scale. If the sources cover only part of the question, it says what is missing; if they don't cover it at all, it starts with "I don't know." An answer that opens with "The sources don't cover…" or "I can't calculate…" instead also counts as "I don't know", so the web app shows the same stamp.
 
@@ -65,10 +65,10 @@ Search is measured on 47 questions with a known right answer (`scripts/eval_retr
 | | English, meaning only | Keyword only | Meaning only | Hybrid (current) |
 |---|---|---|---|---|
 | Right page ranked first | 70% | 68% | 77% | 79% |
-| Right page in the top 10 | 94% | 96% | 98% | **98%** |
+| Right page among the pieces sent to the model | 94% | 96% | 98% | **98%** |
 | MRR (1.0 = always first) | 0.77 | 0.75 | 0.82 | 0.85 |
 
-All modes except the first also search with the Spanish queries. Meaning-only and hybrid score about the same on these questions. Hybrid is kept as a safety net for exact terms such as form numbers ("modelo 149" vs "modelo 151") and "RETA", which meaning search can blur.
+All modes except the first also search with the Spanish queries. The second row counts the right page at any rank in the results (the first mode returns 10 pieces, the others up to 36 plus neighbours); `eval_retrieval.py` now also prints a strict "top 10" column next to it. Meaning-only and hybrid score about the same on these questions. Hybrid is kept as a safety net for exact terms such as form numbers ("modelo 149" vs "modelo 151") and "RETA", which meaning search can blur.
 
 A second check asks nine tax questions about one visa or comparing several (including digital nomad employee vs self-employed digital nomad vs regular autónomo), and needs every relevant tax page (for example the Beckham regime, tax residence and RETA for a digital nomad, or the Beckham, state and Madrid scales for a highly qualified worker in Madrid) in the results: all nine pass.
 
@@ -78,25 +78,25 @@ The Spanish queries are written by the model and vary slightly between runs, so 
 
 ### Answer quality
 
-Finding the right page is not enough: the answer also has to say the right thing. `scripts/eval_answers.py` runs the full app on 52 questions in [`data/eval/answer_questions.json`](data/eval/answer_questions.json) and has a second model (the "judge", `gpt-5.4-mini`) grade each answer:
+Finding the right page is not enough: the answer also has to say the right thing. `scripts/eval_answers.py` runs the full app on 56 questions in [`data/eval/answer_questions.json`](data/eval/answer_questions.json) and has a second model (the "judge", `gpt-5.4-mini`) grade each answer:
 
-- **41 questions with an answer key**: for each, 1 to 4 facts written from the official page (for example "24% up to €600,000, 47% above"). The judge marks each fact covered, partly, missing or contradicted, and lists any claim the sources don't back up. 28 are about one topic; 13 are the harder questions the app is built for: comparisons of permits ("digital nomad or non-lucrative visa: how much income, and can I work?"), taxes for a given visa ("what income tax would I pay in Madrid on the highly qualified permit?") and follow-ups in a conversation ("what about taxes?" after a question on the digital nomad visa, or "what taxes would I pay?" after saying you are an employee of a US company).
+- **45 questions with an answer key**: for each, 1 to 4 facts written from the official page (for example "24% up to €600,000, 47% above"). The judge marks each fact covered, partly, missing or contradicted, and lists any claim the sources don't back up. 31 are about one topic; 14 are the harder questions the app is built for: comparisons of permits ("digital nomad or non-lucrative visa: how much income, and can I work?"), taxes for a given visa ("what income tax would I pay in Madrid on the highly qualified permit?") and follow-ups in a conversation ("what about taxes?" after a question on the digital nomad visa, or "what taxes would I pay?" after saying you are an employee of a US company).
 - **11 questions the app must not answer**: 7 about Spain that the official pages here don't cover (citizenship, inheritance tax, plusvalía, IBI, asylum, pensions, wealth tax) and 4 off-topic ones. These pass only with "I don't know".
 
 | Score | Baseline | What it means |
 |---|---|---|
 | Facts found | 86% | Share of the expected facts in the answers (partly counts half) |
-| Correct answers | 78% (32 of 41) | At least 75% of the facts and nothing contradicted |
-| Grounded | 95% | No claim the sources don't support |
+| Correct answers | 82% (37 of 45) | At least 75% of the facts and nothing contradicted |
+| Grounded | 91% | No claim the sources don't support |
 | Cited | 100% | Every answer cites [n] sources that exist |
-| Spanish matches English | 98% | |
+| Spanish matches English | 100% | |
 | Right page found by search | 100% | |
-| Said "I don't know" when it should | 100% (12 of 12) | |
+| Said "I don't know" when it should | 100% (11 of 11) | |
 | Said "I don't know" when it shouldn't | 0% | |
 
 The scores are saved in [`data/eval/answer_baseline.json`](data/eval/answer_baseline.json), and every run is compared with it, listing any question that passed before and fails now. A full run also checks a pass bar and prints PASS or FAIL: at least 70% correct answers, at least 85% grounded, every unanswerable question refused and no real question refused. On FAIL it exits with an error code, like a failing test suite. The bar is set to catch a real drop, not run-to-run noise.
 
-Over 5 runs, the one-topic questions score the same every time (20 of 23 correct), and the harder ones about 70% (6 to 10 of 12). The harder ones mostly lose points for leaving things out: a comparison that describes the digital nomad side well but skips the autónomo permit's investment and qualification requirements, or a tax answer for a self-employed nomad that skips the VAT rule for clients abroad.
+On the earlier 35-question set, over 5 runs, the one-topic questions scored the same every time (20 of 23 correct), and the harder ones about 70% (6 to 10 of 12). The harder ones mostly lose points for leaving things out: a comparison that describes the digital nomad side well but skips the autónomo permit's investment and qualification requirements, or a tax answer for a self-employed nomad that skips the VAT rule for clients abroad.
 
 The same code scores a few points differently from run to run (one question out of 23 is 4 points), so the changes below were each measured over several runs.
 
@@ -118,7 +118,7 @@ Most of the answers that failed before (the renewal routes for an employee permi
 
 ## Run it on your computer
 
-You need Python 3.10+ (developed with 3.12), Node.js 20+, git, and your own OpenAI API key. Setup takes about 10 minutes, most of it downloading the official pages.
+You need Python 3.11+ (developed with 3.12), Node.js 20.19+ or 22.12+, git, and your own OpenAI API key. Setup takes about 10 minutes, most of it downloading the official pages.
 
 ### 1. Get the code and install the Python packages
 
@@ -127,8 +127,10 @@ git clone https://github.com/azimitina/rag-spain-visa-tax.git
 cd rag-spain-visa-tax
 python3 -m venv .venv
 source .venv/bin/activate              # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements.lock       # the exact versions the tests run with
 ```
+
+`requirements.lock` pins every package to a tested version, like `package-lock.json`. `requirements.txt` lists only the direct dependencies, with minimum versions; after changing it, regenerate the lock with `uv pip compile requirements.txt --universal --python-version 3.11 -o requirements.lock`.
 
 Run `source .venv/bin/activate` again in every new terminal before the Python commands below.
 
@@ -153,7 +155,7 @@ python scripts/split_into_chunks.py    # cuts them into small pieces (plus the h
 python scripts/build_vector_store.py   # embeds the pieces into a local Chroma database in data/chroma/
 ```
 
-Embedding about 1,080 pieces costs less than one cent. Run the three commands again only after changing the sources.
+Each command stops with an error if something went wrong, so check its last lines before running the next: `download_sources.py` lists any page that failed and the command to try just those again. Embedding about 1,200 pieces costs less than one cent. A build that fails halfway keeps the previous index. Run the three commands again only after changing the sources.
 
 ### 4. Start the API (terminal 1)
 
@@ -161,7 +163,7 @@ Embedding about 1,080 pieces costs less than one cent. Run the three commands ag
 uvicorn api:app --app-dir scripts --reload
 ```
 
-It runs at <http://127.0.0.1:8000>. Open <http://127.0.0.1:8000/docs> to try it in the browser.
+It runs at <http://127.0.0.1:8000>. Open <http://127.0.0.1:8000/docs> to try it in the browser. <http://127.0.0.1:8000/health> says `ok` when the index is complete, `empty_index` before the first build and `incomplete_index` when it has fewer chunks than `data/chunks/chunks.jsonl`.
 
 ### 5. Start the web app (terminal 2)
 
@@ -184,7 +186,7 @@ python scripts/ask.py "How much is the monthly RETA payment in 2026?"  # one que
 
 - `.env` is listed in `.gitignore`, so your key is never committed. Never paste it into code, an issue or a chat.
 - Only the Python scripts and the local API read it. The web app never receives it: the browser sends questions to your local API, and the API is the only part that talks to OpenAI. In frontend terms, it is a backend proxy that keeps the secret server-side.
-- The API listens on `127.0.0.1`, so only your own computer can use it. Don't start it with `--host 0.0.0.0` or put it online: anyone who can reach it could ask questions on your bill.
+- The API listens on `127.0.0.1` and only answers requests addressed to `127.0.0.1` or `localhost`, so only your own computer can use it (set `ALLOWED_HOSTS` when deploying). Don't start it with `--host 0.0.0.0` or put it online: anyone who can reach it could ask questions on your bill.
 - To keep costs predictable, set a monthly budget in the OpenAI dashboard under Settings > Limits.
 
 The chat model is `gpt-5.4-mini` by default (about $0.005 to $0.02 per question). Set `OPENAI_CHAT_MODEL=gpt-5.4` in `.env` for more careful comparisons, at about 7x the cost and a much slower answer.
@@ -198,14 +200,18 @@ The chat model is `gpt-5.4-mini` by default (about $0.005 to $0.02 per question)
 | "OpenAI rejected the API key in .env" | The key was mistyped, revoked or deleted. Create a new one, paste it into `.env`, and restart the API. |
 | "Your OpenAI account has no credits left" | Add credits in the OpenAI billing page. |
 | "The search index is empty" / "No chunks yet" | Run the three commands in step 3, then restart the API. |
+| "Failed sources: ..." after `download_sources.py` | Those pages didn't download (a server hiccup, or a page that moved). Run the `--only` command it prints. If it keeps failing, open the URL from `data/sources.json` in a browser to see if the page moved. |
+| `CERTIFICATE_VERIFY_FAILED` for inclusion.gob.es (on Linux) | The site sends an incomplete certificate chain. macOS and Windows complete it themselves; on Linux, add the missing intermediate certificate as in `.github/workflows/freshness.yml`. |
+| "No downloaded pages in data/raw/" | Run `download_sources.py` first. |
+| `/health` says `incomplete_index` | A build stopped halfway. Run `build_vector_store.py` again. |
 | "Couldn't reach the API" in the web app | Start the API (step 4) in another terminal. |
 
 ## API reference
 
 | Endpoint | What it does |
 |---|---|
-| `GET /health` | Is the server up, and how many chunks are in the search index (no paid calls) |
-| `POST /ask` | Takes `{"question": "...", "history": [{"question": "...", "answer": "..."}]}` (`history` is optional) and returns the answer in English and Spanish plus its sources |
+| `GET /health` | Is the server up, and is the search index complete (`ok`, `empty_index` or `incomplete_index`, with `chunks` and `expected_chunks`); no paid calls |
+| `POST /ask` | Takes `{"question": "...", "history": [{"question": "...", "answer": "..."}]}` (`history` is optional, at most 10 turns) and returns the answer in English and Spanish plus its sources |
 
 ```bash
 curl -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json" -d '{"question": "How long is the digital nomad permit?"}'
@@ -217,12 +223,13 @@ The API keeps no state: for follow-ups, send earlier turns back as `history`, us
 
 | Command | What it checks | Needs API key? |
 |---|---|---|
-| `pytest` | Runs on every push and pull request (GitHub Actions, badge at the top). Unit tests for every script: search merging, keyword search, chunking, the sources list, the coverage grid and the API. Uses a fake model and database. | No |
+| `pytest` | Runs on every push and pull request (GitHub Actions, badge at the top, on Python 3.11 and 3.12, together with the frontend's lint, tests and build). Unit tests for every script: search merging, keyword search, chunking, the sources list, the coverage grid and the API. Uses a fake model and database. | No |
+| `cd frontend && npm test` | Frontend unit tests (vitest) for citation links | No |
 | `python scripts/eval_retrieval.py` | Search quality on the 47 known questions (table above), per topic, and the "I don't know" check | Yes (a few cents) |
-| `python scripts/eval_answers.py` | Answer quality on 52 questions, graded by a judge model, compared with the saved baseline, and checked against a pass bar (exits with an error on FAIL) (`--save-baseline` to replace it, `--only id1,id2` for a quick check, `--top-k 20` and similar to try a search setting) | Yes (under $1 a run) |
+| `python scripts/eval_answers.py` | Answer quality on 56 questions, graded by a judge model, compared with the saved baseline, and checked against a pass bar (exits with an error on FAIL) (`--save-baseline` to replace it, `--only id1,id2` for a quick check, `--top-k 20` and similar to try a search setting) | Yes (under $1 a run) |
 
 ```bash
-pytest          # 158 tests, about 2 seconds
+pytest          # 231 tests, about 2 seconds
 pytest -v       # one line per test
 ```
 
@@ -241,7 +248,7 @@ Rates, thresholds and manuals change every year, and the app only knows what was
 | A page changed | Each page is downloaded again and its text compared with a fingerprint (a hash) saved in `data/source_fingerprints.json` when the index was built. |
 | A hand-saved file is old | Files in `data/manual/` saved in an earlier year, or named after one (`...-cotizacion-2026` in 2027), are flagged. The new Seguridad Social rates usually come out in January or February. |
 
-A GitHub Action (`.github/workflows/freshness.yml`) runs it on the 1st of every month (or on demand from the Actions tab) and opens an issue, "Official sources to update", listing what changed. It's free: public repos get GitHub Actions at no cost. A page that can't be downloaded (the UGE entrepreneurs page blocks GitHub's servers) is listed in the issue but doesn't open one on its own.
+A GitHub Action (`.github/workflows/freshness.yml`) runs it on the 1st of every month (or on demand from the Actions tab) and opens an issue, "Official sources to update", listing what changed. The script exits with 2 when something is stale and 1 only when it crashes, so a crash shows as a failed run, not as an issue. It's free: public repos get GitHub Actions at no cost. A page that can't be downloaded (the UGE entrepreneurs page blocks GitHub's servers) is listed in the issue but doesn't open one on its own.
 
 To act on the issue:
 
@@ -265,6 +272,7 @@ python scripts/eval_answers.py                # about $0.50-1; update the facts 
 | `scripts/rate_totals.py` | Adds up Social Security rates in code, so the model copies totals instead of calculating |
 | `scripts/keyword_search.py` | Exact-word (BM25) search, merged with meaning search |
 | `scripts/vector_store.py` | Shared embeddings and Chroma settings |
+| `scripts/answer_format.py` | Splits an answer into its English and Spanish parts |
 | `scripts/check_freshness.py` | Finds newer editions, changed pages and old hand-saved files (monthly GitHub Action) |
 | `scripts/download_sources.py` | Downloads and cleans pages and PDFs |
 | `scripts/split_into_chunks.py` | Splits texts into chunks with source details |
