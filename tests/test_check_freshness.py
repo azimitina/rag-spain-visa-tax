@@ -46,7 +46,7 @@ def test_check_changed_pages(monkeypatch):
         return texts[url]
 
     kinds = {f.source_id: f.kind for f in check_changed_pages(sources, saved, fetch=fetch)}
-    assert kinds == {"new": "page changed", "unknown": "page changed", "down": "download failed"}
+    assert kinds == {"new": "page changed", "unknown": "no fingerprint", "down": "download failed"}
 
 
 def test_manual_files_from_an_earlier_year_are_flagged(tmp_path):
@@ -67,3 +67,9 @@ def test_report_groups_findings():
 def test_download_failures_alone_are_not_stale():
     assert not stale([Finding("blocked", "download failed", "403")])
     assert stale([Finding("blocked", "download failed", "403"), Finding("a", "page changed", "x")])
+
+
+def test_stale_uses_its_own_exit_code():
+    # 1 is what Python uses for a crash, so the workflow can tell the two apart.
+    from check_freshness import STALE_EXIT_CODE
+    assert STALE_EXIT_CODE not in (0, 1)
