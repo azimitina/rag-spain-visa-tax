@@ -116,11 +116,27 @@ def make_chunks(documents: list[Document]) -> list[Document]:
     return chunks
 
 
+SOURCES_FILE = PROJECT_ROOT / "data" / "sources.json"
+
+
+def missing_downloads(raw_dir: Path = RAW_DIR, sources_file: Path = SOURCES_FILE) -> list[str]:
+    """Ids in sources.json with no file in data/raw/ (their download failed or never ran)."""
+    with open(sources_file, encoding="utf-8") as f:
+        ids = [source["id"] for source in json.load(f)]
+    downloaded = {path.stem for path in raw_dir.glob("*.txt")}
+    return [source_id for source_id in ids if source_id not in downloaded]
+
+
 def main() -> None:
+    if not any(RAW_DIR.glob("*.txt")):
+        # Without this, only the few hand-saved pages in data/manual/ would be chunked.
+        raise SystemExit("No downloaded pages in data/raw/. Run this first: python scripts/download_sources.py")
+    missing = missing_downloads()
+    if missing:
+        print(f"WARNING: {len(missing)} source(s) in data/sources.json are not downloaded, so they won't be searched:")
+        print(f"  {', '.join(missing)}")
+        print(f"  Download them: python scripts/download_sources.py --only {','.join(missing)}\n")
     files = find_source_files()
-    if not files:
-        print("No files in data/raw/. Run this first: python scripts/download_sources.py")
-        return
 
     documents = [load_document(path) for path in files]
     print(f"Loaded {len(documents)} documents.\n")

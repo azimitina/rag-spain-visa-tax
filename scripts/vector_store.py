@@ -39,6 +39,9 @@ CHUNKS_FILE = PROJECT_ROOT / "data" / "chunks" / "chunks.jsonl"
 CHROMA_DIR = PROJECT_ROOT / "data" / "chroma"   # gitignored, rebuildable
 
 COLLECTION_NAME = "spain_visa_tax"   # a "collection" is like a table
+# build_vector_store.py fills this one first and renames it to COLLECTION_NAME when it is
+# complete, so a build that fails halfway never leaves the app with a half-empty index.
+BUILDING_COLLECTION_NAME = "spain_visa_tax_building"
 EMBEDDING_MODEL = "text-embedding-3-small"  # cheap, fast, multilingual (our docs are Spanish)
 
 
@@ -93,10 +96,10 @@ def index_is_empty(store) -> bool:
     return store._collection.count() == 0
 
 
-def get_vector_store() -> Chroma:
+def get_vector_store(collection_name: str = COLLECTION_NAME, embeddings=None) -> Chroma:
     return Chroma(
-        collection_name=COLLECTION_NAME,
-        embedding_function=get_embeddings(),
+        collection_name=collection_name,
+        embedding_function=embeddings or get_embeddings(),
         persist_directory=str(CHROMA_DIR),
         # Measure closeness by cosine (angle), the usual choice for OpenAI embeddings.
         # Chroma then returns a "distance" where 0 = identical and bigger = less similar.

@@ -3,7 +3,7 @@ No network: we feed in small HTML strings and fake responses."""
 
 import pytest
 
-from download_sources import choose_encoding, clean_lines, html_to_text, is_pdf, select_sources
+from download_sources import choose_encoding, clean_lines, html_to_text, is_pdf, remove_page_number, select_sources
 
 
 class FakeResponse:
@@ -29,6 +29,22 @@ def test_html_is_not_pdf():
 
 def test_choose_encoding_trusts_utf8_declared_in_the_page():
     page = '<html><head><meta charset="UTF-8"></head><body>Económicas</body></html>'.encode()
+    assert choose_encoding(FakeResponse(content=page)) == "utf-8"
+
+
+def test_choose_encoding_ignores_utf8_outside_a_meta_tag():
+    page = b'<html><head><script src="x.js?charset=utf-8"></script></head><body>Econ\xf3micas</body></html>'
+    assert choose_encoding(FakeResponse(content=page, apparent_encoding="windows-1252")) == "windows-1252"
+
+
+def test_choose_encoding_trusts_the_header_first():
+    page = b'<html><head><meta charset="utf-8"></head></html>'
+    response = FakeResponse(content=page, content_type="text/html; charset=ISO-8859-1")
+    assert choose_encoding(response) == "iso-8859-1"
+
+
+def test_choose_encoding_reads_the_http_equiv_meta_tag():
+    page = b'<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">'
     assert choose_encoding(FakeResponse(content=page)) == "utf-8"
 
 
@@ -93,3 +109,60 @@ def test_download_retries_twice_then_gives_up(monkeypatch):
     with pytest.raises(requests.ConnectionError):
         download_sources.download("https://example.gob.es", wait=waits.append)
     assert len(calls) == 3 and waits == list(download_sources.RETRY_WAITS)
+
+
+def test_remove_page_number_keeps_table_figures():
+    # pypdf often gives table cells one per line: 24, 47 and 183 are data, 3 is the page number.
+    text = "Tipos de gravamen\n24\n47\nMás de 183 días\n183\n3"
+    assert remove_page_number(text, 3) == "Tipos de gravamen\n24\n47\nMás de 183 días\n183\n"
+
+
+def test_remove_page_number_at_the_top_of_the_page():
+    assert remove_page_number("2\nRequisitos", 2) == "\nRequisitos"
+
+
+def test_remove_page_number_keeps_a_last_line_that_is_another_number():
+    assert remove_page_number("Base mínima\n653", 1) == "Base mínima\n653"
+
+
+@pytest.mark.parametrize("status, retried", [(404, False), (403, False), (429, True), (503, True)])
+def test_download_only_retries_errors_that_may_pass(monkeypatch, status, retried):
+    import requests
+
+    import download_sources
+    calls = []
+
+    class Response:
+        status_code = status
+
+        def raise_for_status(self):
+            raise requests.HTTPError(f"{status}", response=self)
+
+    def get(url, **kwargs):
+        calls.append(url)
+        return Response()
+
+    monkeypatch.setattr(download_sources.requests, "get", get)
+    with pytest.raises(requests.HTTPError):
+        download_sources.download("https://example.gob.es", wait=lambda seconds: None)
+    assert len(calls) == (3 if retried else 1)
+
+
+def test_main_exits_with_an_error_when_a_page_fails(monkeypatch, capsys):
+    import download_sources
+
+    def fetch(url):
+        if "bad" in url:
+            raise ValueError("boom")
+        return "text"
+
+    monkeypatch.setattr(download_sources, "load_sources", lambda: [
+        {"id": "good", "url": "https://x.gob.es/good"}, {"id": "bad", "url": "https://x.gob.es/bad"}])
+    monkeypatch.setattr(download_sources, "fetch_text", fetch)
+    monkeypatch.setattr(download_sources, "save_text", lambda source, text: download_sources.PROJECT_ROOT / "x.txt")
+    monkeypatch.setattr(download_sources.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr("sys.argv", ["download_sources.py"])
+    with pytest.raises(SystemExit) as exit_info:
+        download_sources.main()
+    assert "Failed sources: bad" in str(exit_info.value)
+    assert "--only bad" in str(exit_info.value)
