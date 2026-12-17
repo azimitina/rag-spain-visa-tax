@@ -48,6 +48,7 @@ GLOSSARY = [
     (r"base liquidable", "taxable income after allowances"),
     (r"bases? de cotizaci[oó]n", "the amount Social Security contributions are worked out on"),
     (r"contrato de trabajo", "employment contract"),
+    (r"(darse de )?alta en la Seguridad Social", "registration with Social Security"),
     (r"rendimientos del trabajo", "employment income"),
     (r"rendimientos netos", "net income"),
     (r"tabla reducida", "the reduced table, for lower net incomes"),
