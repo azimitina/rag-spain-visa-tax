@@ -13,7 +13,8 @@ permissions:
   contents: read
 
 jobs:
-  pytest:
+  pytest-versions:
+    name: pytest (${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -31,6 +32,14 @@ jobs:
       # The exact versions in requirements.lock, so CI can't break when a library releases a new version.
       - run: pip install -r requirements.lock
       - run: pytest -v
+
+  # The branch rules require a check named "pytest": this job reports it, and only
+  # passes when the tests passed on every Python version above.
+  pytest:
+    needs: pytest-versions
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "pytest passed on every Python version"
 
   frontend:
     runs-on: ubuntu-latest
