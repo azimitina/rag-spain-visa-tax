@@ -54,3 +54,15 @@ def test_reta_terms_get_english():
     assert "base de cotización (the amount" in english
     assert "tramo 1 (income band)" in english
     assert "tabla reducida (the reduced table" in english
+
+
+def test_terms_inside_a_url_are_left_alone():
+    from glossary import explain_terms
+    text = "See https://sede.agenciatributaria.gob.es/IRPF.html for details."
+    assert explain_terms(text) == text
+
+
+def test_a_term_after_a_url_is_still_explained():
+    from glossary import explain_terms
+    text = "See https://sede.agenciatributaria.gob.es/IRPF.html. IRPF is due in June."
+    assert explain_terms(text) == "See https://sede.agenciatributaria.gob.es/IRPF.html. IRPF (personal income tax) is due in June."

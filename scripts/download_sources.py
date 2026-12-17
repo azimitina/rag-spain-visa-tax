@@ -50,19 +50,28 @@ def load_sources() -> list[dict]:
 RETRY_WAITS = (5, 20)  # seconds to wait before the 2nd and 3rd try
 
 
+def worth_retrying(error: requests.RequestException) -> bool:
+    """A hiccup that may pass (timeout, dropped connection, 429, 5xx), not a 404 or 403 that won't."""
+    response = getattr(error, "response", None)
+    if response is None:
+        return True  # no answer at all: timeout, connection or SSL error
+    return response.status_code == 429 or response.status_code >= 500
+
+
 def download(url: str, wait=time.sleep) -> requests.Response:
     """Download one URL, trying up to 3 times with growing pauses.
 
     Government servers have short hiccups (timeouts, SSL errors, a 503 for a few seconds),
-    like a flaky API you'd wrap in a retry-with-backoff helper. The last error is raised.
+    like a flaky API you'd wrap in a retry-with-backoff helper. A 404 or 403 fails at once:
+    asking again won't change it. The last error is raised.
     """
     for attempt_wait in (*RETRY_WAITS, None):
         try:
             response = requests.get(url, headers=HEADERS, timeout=30)
             response.raise_for_status()  # error if the page returned 404, 500, etc.
             return response
-        except requests.RequestException:
-            if attempt_wait is None:
+        except requests.RequestException as error:
+            if attempt_wait is None or not worth_retrying(error):
                 raise
             wait(attempt_wait)
 
@@ -77,14 +86,27 @@ def is_pdf(response: requests.Response) -> bool:
     return "application/pdf" in content_type or response.url.lower().endswith(".pdf")
 
 
+CHARSET_IN_HEADER = re.compile(r"charset=[\"']?([\w-]+)", re.IGNORECASE)
+# <meta charset="utf-8"> or <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+CHARSET_IN_META = re.compile(rb"<meta[^>]*charset\s*=\s*[\"']?\s*([\w-]+)", re.IGNORECASE)
+
+
 def choose_encoding(response: requests.Response) -> str:
     """Pick the text encoding so accents (á, é, ñ) come out right.
 
-    Trust a page that says it's UTF-8 in its first bytes, otherwise let requests guess.
-    Some AEAT pages send no charset header, and the guess garbles "Económicas" into "EconÃ³micas".
+    In order: the charset the page declares in a <meta> tag, then the one the server sends in
+    its Content-Type header, then requests' guess. Some AEAT pages send no charset header, and
+    the guess garbles "Económicas" into "EconÃ³micas", so the <meta> tag matters. The page's
+    own tag comes first because servers often send a default charset that is wrong for the
+    page; that is also what the earlier version effectively did. Only a real <meta> tag
+    counts: "utf-8" anywhere else (say, in a script URL) says nothing.
     """
-    if b"utf-8" in response.content[:3000].lower():
-        return "utf-8"
+    meta = CHARSET_IN_META.search(response.content[:3000])
+    if meta:
+        return meta.group(1).decode("ascii").lower()
+    header = CHARSET_IN_HEADER.search(response.headers.get("Content-Type", ""))
+    if header:
+        return header.group(1).lower()
     return response.apparent_encoding
 
 
@@ -99,18 +121,32 @@ def clean_lines(text: str) -> str:
     return "\n".join(lines)
 
 
+def remove_page_number(text: str, page_number: int) -> str:
+    """Drop the page number, but only where page numbers sit: the first or last line of the
+    page, and only if it is this page's number.
+
+    pypdf often gives table cells one per line, so a rate table can have lines like "24" or
+    "47". Removing every number-only line (as an earlier version did) deleted those figures.
+    """
+    lines = text.split("\n")
+    filled = [i for i, line in enumerate(lines) if line.strip()]
+    for i in {filled[0], filled[-1]} if filled else ():
+        if lines[i].strip() == str(page_number):
+            lines[i] = ""
+    return "\n".join(lines)
+
+
 def pdf_to_text(pdf_bytes: bytes) -> str:
     """Pull the text out of a PDF, page by page."""
     reader = PdfReader(BytesIO(pdf_bytes))
     pages = []
-    for page in reader.pages:
+    for number, page in enumerate(reader.pages, start=1):
         text = page.extract_text() or ""
         # Join words split across lines with a hyphen: "documen-\ntación" -> "documentación"
         text = re.sub(r"(\w)-\n(\w)", r"\1\2", text)
         # Some PDFs use special "ligature" characters: "ﬁ" -> "fi", "ﬂ" -> "fl"
         text = text.replace("ﬁ", "fi").replace("ﬂ", "fl")
-        # Drop lines that are only a page number, like "1" or "2".
-        text = re.sub(r"^\s*\d{1,3}\s*$", "", text, flags=re.MULTILINE)
+        text = remove_page_number(text, number)
         pages.append(clean_lines(text))
     # A blank line between pages.
     return "\n\n".join(page for page in pages if page)
@@ -244,7 +280,12 @@ def main() -> None:
 
     print(f"\nDone: {ok} saved, {len(failed)} failed.")
     if failed:
-        print("Failed sources:", ", ".join(failed))
+        # Exit with an error (code 1), like a failing build, so nobody builds an index with
+        # pages missing without noticing. Download just those again with --only.
+        raise SystemExit(
+            f"Failed sources: {', '.join(failed)}\n"
+            f"Try them again: python scripts/download_sources.py --only {','.join(failed)}"
+        )
 
 
 if __name__ == "__main__":

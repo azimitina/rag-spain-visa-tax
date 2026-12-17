@@ -17,6 +17,8 @@ Only the English part is changed: the Spanish part keeps the terms as they are.
 
 import re
 
+from answer_format import partition_languages
+
 # (Spanish term as a regex, short English explanation). Longer terms come first, so
 # "Impuesto sobre la Renta de no Residentes" is handled before its short form "IRNR".
 # A term with lowercase letters matches in any case ("Modelo 149"), an acronym only in
@@ -108,10 +110,18 @@ def _explained(text: str, match: re.Match) -> bool:
     return inside is not None and _is_explanation(text[inside[0]:inside[1]])
 
 
+_URL = re.compile(r"https?://\S+")
+
+
+def _inside_url(text: str, position: int) -> bool:
+    """Is position inside a web address? ".../IRPF.html" must not become ".../IRPF (...).html"."""
+    return any(url.start() <= position < url.end() for url in _URL.finditer(text))
+
+
 def explain_terms(english: str) -> str:
     """Add "(English explanation)" after the first mention of each unexplained Spanish term."""
     for pattern, explanation in _TERM_PATTERNS:
-        matches = list(pattern.finditer(english))
+        matches = [m for m in pattern.finditer(english) if not _inside_url(english, m.start())]
         if not matches or any(_explained(english, m) for m in matches):
             continue
         first = matches[0]
@@ -125,5 +135,5 @@ def explain_terms(english: str) -> str:
 
 def explain_spanish_terms(answer: str) -> str:
     """Apply explain_terms to the "## English" part of an answer; the "## Español" part stays as is."""
-    english, sep, spanish = answer.partition("## Español")
+    english, sep, spanish = partition_languages(answer)
     return f"{explain_terms(english)}{sep}{spanish}"

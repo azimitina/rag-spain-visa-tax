@@ -26,12 +26,16 @@ from dataclasses import dataclass
 from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import JSONResponse
 from openai import OpenAIError
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 
+from answer_format import split_languages
 from ask import HISTORY_TURNS, answer_question, get_chat_model, get_keyword_index, group_sources
-from vector_store import BUILD_HELP, explain_openai_error, get_vector_store, index_is_empty
+from vector_store import BUILD_HELP, CHUNKS_FILE, explain_openai_error, get_vector_store, index_is_empty
 
 logger = logging.getLogger("uvicorn.error")  # shows up in the uvicorn terminal
 
@@ -44,21 +48,43 @@ def get_origins() -> list[str]:
     return [o.strip() for o in os.environ.get("CORS_ORIGINS", DEFAULT_ORIGINS).split(",") if o.strip()]
 
 
+# Which Host headers the server answers to. The API only listens on this computer, and
+# refusing other host names blocks "DNS rebinding" (a web page pointing its own domain at
+# 127.0.0.1 to reach your local server). Override when deploying: ALLOWED_HOSTS=api.my-site.com
+DEFAULT_HOSTS = "127.0.0.1,localhost"
+
+
+def get_allowed_hosts() -> list[str]:
+    return [h.strip() for h in os.environ.get("ALLOWED_HOSTS", DEFAULT_HOSTS).split(",") if h.strip()]
+
+
+# Bigger requests are refused before they are read: the limits below already cap a real
+# request at about 250,000 characters, so 1 MB leaves room for accents and JSON quoting.
+MAX_BODY_BYTES = 1_000_000
+
+
 # --- request and response shapes ("types") ------------------------------------------------
 
 # Trimmed, not empty, and capped so nobody can send a whole book to the paid model.
-Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+MAX_QUESTION_LENGTH = 1000
+Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_QUESTION_LENGTH)]
+# The history sends back the *rewritten* question (standalone_question), which the server wrote
+# itself and can be longer than what the user typed, so it gets its own, larger cap. Like not
+# re-running a form's input validation on a value your own backend filled in.
+PastQuestion = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
 PastAnswer = Annotated[str, StringConstraints(max_length=20_000)]
+MAX_HISTORY = 10  # the app only uses the last HISTORY_TURNS; this just stops huge requests
 
 
 class Turn(BaseModel):
-    question: Question
+    question: PastQuestion
     answer: PastAnswer
 
 
 class AskRequest(BaseModel):
     question: Question
-    history: list[Turn] = []  # earlier turns, oldest first; only the last few are used
+    # earlier turns, oldest first; only the last few are used
+    history: list[Turn] = Field(default=[], max_length=MAX_HISTORY)
 
 
 class Source(BaseModel):
@@ -83,8 +109,10 @@ class AskResponse(BaseModel):
 
 
 class HealthResponse(BaseModel):
+    # ok, empty_index, or incomplete_index (fewer chunks than chunks.jsonl: a build stopped halfway)
     status: str
     chunks: int                # how many chunks the vector database holds
+    expected_chunks: int | None = None  # how many chunks.jsonl has (None if the file is missing)
 
 
 # --- shared objects, created once at startup -----------------------------------------------
@@ -94,19 +122,50 @@ class Services:
     store: Any
     llm: Any
     keyword_index: Any
+    expected_chunks: int | None = None
+
+
+def count_chunks_file(path=CHUNKS_FILE) -> int | None:
+    """How many chunks split_into_chunks.py wrote, so /health can spot a half-built index."""
+    if not path.exists():
+        return None
+    with open(path, encoding="utf-8") as f:
+        return sum(1 for line in f if line.strip())
+
+
+INCOMPLETE_HELP = (
+    "The search index is incomplete ({chunks} of {expected} chunks), probably because a build "
+    "stopped halfway. Run python scripts/build_vector_store.py again."
+)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Opening Chroma and building the keyword index is slow, so do it once, not per request.
-    app.state.services = Services(get_vector_store(), get_chat_model(), get_keyword_index())
-    if index_is_empty(app.state.services.store):
+    app.state.setup_error = None
+    try:
+        app.state.services = Services(get_vector_store(), get_chat_model(), get_keyword_index(), count_chunks_file())
+    except SystemExit as error:
+        # A missing or malformed key: one clear line in the terminal instead of a traceback,
+        # and the server keeps running so the web app can show the same message.
+        app.state.services = None
+        app.state.setup_error = str(error)
+        logger.error(app.state.setup_error)
+        yield
+        return
+    services = app.state.services
+    if index_is_empty(services.store):
         logger.warning(BUILD_HELP)
+    elif services.expected_chunks and services.store._collection.count() < services.expected_chunks:
+        logger.warning(INCOMPLETE_HELP.format(chunks=services.store._collection.count(), expected=services.expected_chunks))
     yield  # the server runs while we are paused here
 
 
 def get_services(request: Request) -> Services:
-    return request.app.state.services
+    services = getattr(request.app.state, "services", None)
+    if services is None:
+        raise HTTPException(status_code=503, detail=getattr(request.app.state, "setup_error", None) or "The server isn't set up yet.")
+    return services
 
 
 ServicesDep = Annotated[Services, Depends(get_services)]
@@ -118,21 +177,30 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=get_allowed_hosts())
+
+
+@app.middleware("http")
+async def limit_body_size(request: Request, call_next):
+    """Refuse an oversized request from its Content-Length header, before reading it."""
+    length = request.headers.get("content-length", "")
+    if length.isdigit() and int(length) > MAX_BODY_BYTES:
+        return JSONResponse(status_code=413, content={"detail": "The request is too large."})
+    return await call_next(request)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, error: RequestValidationError) -> JSONResponse:
+    """A 422 that says which field was wrong, without echoing the input back.
+
+    FastAPI's default 422 repeats the whole input: a 50,000-character question came back as a
+    50 KB error, and text that can't be turned into valid UTF-8 crashed it with a 500.
+    """
+    detail = [{"loc": list(e.get("loc", ())), "msg": str(e.get("msg", "")), "type": e.get("type", "")} for e in error.errors()]
+    return JSONResponse(status_code=422, content={"detail": detail})
 
 
 # --- helpers --------------------------------------------------------------------------------
-
-def split_languages(answer: str) -> tuple[str, str]:
-    """Split "## English ... ## Español ..." into its two parts.
-
-    If the model ignored the format, the whole text goes in the English part, so the UI
-    always has something to show.
-    """
-    match = re.fullmatch(r"\s*## English[ \t]*\n(.*?)^## Español[ \t]*\n(.*)", answer, re.DOTALL | re.MULTILINE)
-    if not match:
-        return answer.strip(), ""
-    return match[1].strip(), match[2].strip()
-
 
 # --- routes -----------------------------------------------------------------------------------
 # Plain `def`, not `async def`: the OpenAI and Chroma calls block, and FastAPI runs plain
@@ -142,7 +210,14 @@ def split_languages(answer: str) -> tuple[str, str]:
 def health(services: ServicesDep) -> HealthResponse:
     """Is the server up and is the search index there? Makes no paid API calls."""
     chunks = services.store._collection.count()
-    return HealthResponse(status="ok" if chunks else "empty_index", chunks=chunks)
+    expected = services.expected_chunks
+    if not chunks:
+        status = "empty_index"
+    elif expected and chunks < expected:
+        status = "incomplete_index"
+    else:
+        status = "ok"
+    return HealthResponse(status=status, chunks=chunks, expected_chunks=expected)
 
 
 @app.post("/ask")

@@ -17,7 +17,7 @@ Frontend analogy: it's Dependabot for the official pages. The fingerprint works 
 content hash in a bundle file name (main.3f9a1c.js): same text, same hash; any change, new hash.
 
 Run it from the project folder:
-    python scripts/check_freshness.py                       # print a report (exit code 1 if anything is stale)
+    python scripts/check_freshness.py                       # print a report (exit code 2 if anything is stale)
     python scripts/check_freshness.py --report report.md    # also write the report as Markdown
     python scripts/check_freshness.py --save-fingerprints   # after a rebuild: record data/raw/ as current
 
@@ -53,7 +53,7 @@ HEADER_SEPARATOR = "-" * 60
 @dataclass
 class Finding:
     source_id: str
-    kind: str      # "newer edition", "page changed", "hand-saved file", "download failed"
+    kind: str      # "newer edition", "page changed", "no fingerprint", "hand-saved file", "download failed"
     detail: str
 
 
@@ -122,7 +122,7 @@ def check_changed_pages(sources: list[dict], saved: dict[str, str], fetch=fetch_
     findings = []
     for source in sources:
         if source["id"] not in saved:
-            findings.append(Finding(source["id"], "page changed", "no fingerprint saved yet: run --save-fingerprints after a rebuild"))
+            findings.append(Finding(source["id"], "no fingerprint", "nothing to compare with yet: download it, then run --save-fingerprints"))
             continue
         try:
             text = fetch(source["url"])
@@ -154,6 +154,9 @@ def fingerprints_from_raw(raw_dir: Path = RAW_DIR) -> dict[str, str]:
     return {path.stem: fingerprint(read_saved_file(path)[1]) for path in sorted(raw_dir.glob("*.txt"))}
 
 
+STALE_EXIT_CODE = 2
+
+
 def stale(findings: list[Finding]) -> bool:
     """Is anything actually out of date (not just a page that couldn't be downloaded)?"""
     return any(f.kind != "download failed" for f in findings)
@@ -164,7 +167,7 @@ def report(findings: list[Finding], today: date | None = None) -> str:
     if not findings:
         return f"All official sources are current as of {today.isoformat()}."
     lines = [f"Official sources to check ({today.isoformat()}):", ""]
-    for kind in ("newer edition", "page changed", "hand-saved file", "download failed"):
+    for kind in ("newer edition", "page changed", "no fingerprint", "hand-saved file", "download failed"):
         group = [f for f in findings if f.kind == kind]
         if group:
             lines.append(f"### {kind.capitalize()} ({len(group)})")
@@ -200,10 +203,12 @@ def main() -> None:
     print(text)
     if args.report:
         Path(args.report).write_text(text + "\n", encoding="utf-8")
-    # Like a failing test: something needs a look. A page that couldn't be downloaded alone
-    # doesn't count (one UGE page blocks GitHub's servers every time), so it can't keep an
-    # issue open on its own; it's still listed whenever there is a real finding.
-    sys.exit(1 if stale(findings) else 0)
+    # Exit code 2 = something needs a look. Not 1: Python exits with 1 when the script itself
+    # crashes, and the monthly workflow must not mistake a crash for "pages changed".
+    # A page that couldn't be downloaded alone doesn't count (one UGE page blocks GitHub's
+    # servers every time), so it can't keep an issue open on its own; it's still listed
+    # whenever there is a real finding.
+    sys.exit(STALE_EXIT_CODE if stale(findings) else 0)
 
 
 if __name__ == "__main__":

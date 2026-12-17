@@ -18,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false   # the job never pushes, so don't leave the token in .git
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -42,12 +44,19 @@ jobs:
             echo "The intermediate certificate didn't verify; leaving the trust store unchanged."
           fi
         continue-on-error: true
+      # Exit code 0 = all current, 2 = something to look at (open the issue). Anything else
+      # means the script crashed: the job fails, so the crash shows up in red instead of as
+      # an issue step that fails on a missing report file.
       - name: Check the sources
         id: check
-        run: python scripts/check_freshness.py --report freshness-report.md
-        continue-on-error: true   # exit code 1 just means "something to look at"
+        run: |
+          set +e
+          python scripts/check_freshness.py --report freshness-report.md
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ "$code" -eq 0 ] || [ "$code" -eq 2 ]
       - name: Open or update the issue
-        if: steps.check.outcome == 'failure'
+        if: steps.check.outputs.code == '2'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

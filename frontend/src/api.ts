@@ -8,6 +8,9 @@ export const MAX_QUESTION_LENGTH = 1000
 /** The backend only uses the last 3 turns, so don't send more. */
 const HISTORY_TURNS = 3
 
+/** Give up after this long, so a stuck server doesn't leave the spinner running forever. */
+export const REQUEST_TIMEOUT_MS = 120_000
+
 export interface Source {
   numbers: number[] // the [1], [2] citation numbers that point to this page
   title: string
@@ -47,15 +50,20 @@ export async function askQuestion(
   signal?: AbortSignal,
 ): Promise<AskResponse> {
   let response: Response
+  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
   try {
     response = await fetch(`${API_URL}/ask`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ question, history: history.slice(-HISTORY_TURNS) }),
-      signal,
+      // Stops on whichever comes first: the user starting over, or the timeout.
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
   } catch (error) {
     if (signal?.aborted) throw error
+    if (timeout.aborted) {
+      throw new AskError('The server took too long to answer. Try again in a moment.')
+    }
     throw new AskError(
       `Couldn't reach the API at ${API_URL}. Start it from the project folder with "uvicorn api:app --app-dir scripts", then try again.`,
     )
@@ -64,7 +72,19 @@ export async function askQuestion(
   if (response.ok) return response.json()
 
   if (response.status === 422) {
+    // FastAPI says which field was wrong in detail[].loc, e.g. ["body", "question"].
+    // Only blame the question's length when the question is what failed.
+    const field = await response
+      .json()
+      .then((body) => body?.detail?.[0]?.loc?.[1])
+      .catch(() => undefined)
+    if (field === 'history') {
+      throw new AskError('The server couldn\'t use the earlier conversation. Click "Start over" and ask again.')
+    }
     throw new AskError(`Questions can be up to ${MAX_QUESTION_LENGTH} characters and can't be empty.`)
+  }
+  if (response.status === 413) {
+    throw new AskError('The conversation is too long to send. Click "Start over" and ask again.')
   }
   if (response.status === 429) {
     throw new AskError('Too many questions in a short time. Wait a minute and try again.')

@@ -46,6 +46,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 from openai import OpenAIError
 
+from answer_format import partition_languages, split_languages
 from build_vector_store import load_chunks
 from glossary import explain_spanish_terms
 from keyword_search import KeywordIndex
@@ -408,20 +409,24 @@ def check_coverage(spanish_queries: list[str], results) -> str:
 # Ways the model declines without the exact words "I don't know.", for example
 # "The sources provided do not cover the rates of ...". Only checked at the very start of the
 # answer: the prompt tells the model never to open a real answer with what is missing.
+# "I don't know" only counts when the sentence ends there ("I don't know." / "I don't know:"),
+# so a real answer like "I don't know the fee, but the visa needs ..." is not a decline.
 DECLINE_START = re.compile(
-    r"\s*(I don['’]t know"
+    r"(I (don['’]t|do not) know(?=[*_]*\s*([.!:;]|$))"
     r"|I can(not|['’]t) (answer|calculate|tell|say|give|confirm)"
-    r"|(The|These) (official )?(sources|pages)( (you )?(provided|given|here|shown|above))? (do not|don['’]t|does not|doesn['’]t) "
-    r"(cover|include|contain|mention|say|give|answer))",
+    r"|(The|These) ((provided|official|available|given) )*(sources|pages)( (you )?(provided|given|here|shown|above))? "
+    r"(do not|don['’]t|does not|doesn['’]t) (cover|include|contain|mention|say|give|answer))",
     re.IGNORECASE,
 )
+
+# Markdown the model may put in front of its first words: "**I don't know.**", "> I don't know."
+LEADING_MARKDOWN = re.compile(r"^(\s|[*_>#-])*")
 
 
 def model_said_dont_know(answer: str) -> bool:
     """Did the model decline, starting its English answer with "I don't know." or "The sources don't cover..."?"""
-    english = re.split(r"^## Español", answer, maxsplit=1, flags=re.MULTILINE)[0]
-    english = re.sub(r"^\s*## English[ \t]*\n", "", english)
-    return bool(DECLINE_START.match(english))
+    english, _ = split_languages(answer)
+    return bool(DECLINE_START.match(LEADING_MARKDOWN.sub("", english, count=1)))
 
 
 def not_covered_answer(status: str) -> str:
@@ -642,7 +647,6 @@ def answer_question(question: str, store, llm, history: list[tuple[str, str]] | 
     return AnswerResult(question, standalone, spanish_queries, results, answer, status, confidence)
 
 
-# Added in code, not left to the prompt: the model often skipped asking for the city.
 # "[Developer rule applied; ...]": the model sometimes talks about its instructions.
 INSTRUCTION_LEAK = re.compile(r"[ \t]*\[[^\]\n]*\b(developer|system prompt|instructions?)\b[^\]\n]*\]", re.IGNORECASE)
 
@@ -682,7 +686,7 @@ def add_treaty_salary_rule(question: str, answer: str, results) -> str:
         return answer
     numbers = [n for n, (doc, _d) in enumerate(results, start=1)
                if doc.metadata.get("source_id") == TREATY_SOURCE and "por razón de un empleo" in doc.page_content]
-    english, sep, spanish = answer.partition("## Español")
+    english, sep, spanish = partition_languages(answer)
     if not numbers or re.search(r"only in Spain", english, re.IGNORECASE):
         return answer
     cite = f"[{numbers[0]}]"
@@ -714,7 +718,7 @@ def add_missing_total(answer: str, results) -> str:
     if not match:
         return answer
     total = match.group(1)
-    english, sep, spanish = answer.partition("## Español")
+    english, sep, spanish = partition_languages(answer)
     if total in english or total.replace(".", ",") in english:
         return answer
     # Only for an answer that gives the RETA rates: the RETA page is often found by keyword
@@ -733,6 +737,7 @@ def add_missing_total(answer: str, results) -> str:
     return f"{english}{sep}{spanish}"
 
 
+# Added in code, not left to the prompt: the model often skipped asking for the city.
 CITY_QUESTION = (
     "Tell me which city you'll live in and I'll add that region's income tax scale.",
     "Dime en qué ciudad vas a vivir y te muestro también la escala autonómica de esa región.",
@@ -772,7 +777,9 @@ def region_unknown(spanish_queries: list[str]) -> bool:
 # A sentence in which the model asks for the city itself ("Tell me which city...", "If you let me
 # know your region, ..."). add_city_question removes these before adding CITY_QUESTION, so
 # the answer asks once, not twice in slightly different words.
-_ASK = r"(tell me|let me know|if you (tell|share|say|let me know)|dime|indícame|si me (dices|indicas)|dígame)"
+# "if you say" is not an ask: "If you say you live in Spain more than 183 days, ... the region
+# you live in sets the regional scale [2]." is content and must be kept.
+_ASK = r"(tell me|let me know|if you (tell|share|let me know)|dime|indícame|si me (dices|indicas)|dígame)"
 _PLACE = r"(city|region|comunidad|ciudad|región|where you('ll| will)? live|dónde (vas a )?vivir?)"
 _SENTENCE = r"[^.!?\n]*"
 OWN_CITY_QUESTION = re.compile(
@@ -800,7 +807,7 @@ def add_city_question(answer: str) -> str:
     already asked in its own words, that sentence is removed first, so it is asked once.
     """
     answer = remove_own_city_question(answer)
-    english, sep, spanish = answer.partition("## Español")
+    english, sep, spanish = partition_languages(answer)
     if not sep:
         return f"{answer.rstrip()}\n\n{CITY_QUESTION[0]}"
     return f"{english.rstrip()}\n\n{CITY_QUESTION[0]}\n\n{sep}{spanish.rstrip()}\n\n{CITY_QUESTION[1]}"

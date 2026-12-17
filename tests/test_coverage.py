@@ -70,6 +70,12 @@ def test_every_grid_part_has_eval_questions():
 
 
 def test_score_line_maths():
-    # ranks: #1, #2, missing, #1  -> hit@1 50%, hit@K 75%, MRR (1 + 0.5 + 0 + 1) / 4 = 0.625
+    # ranks: #1, #2, missing, #1  -> hit@1 50%, hit@K 75%, found 75%, MRR (1 + 0.5 + 0 + 1) / 4 = 0.625
     line = score_line("family", [1, 2, None, 1])
-    assert line.split() == ["family", "50%", "75%", "0.62"]
+    assert line.split() == ["family", "50%", "75%", "75%", "0.62"]
+
+
+def test_hit_at_k_only_counts_the_top_k():
+    # Found at ranks 15 and 30 is not "in the top 10", but it is found.
+    line = score_line("x", [15, 30, None])
+    assert line.split() == ["x", "0%", "0%", "67%", "0.03"]

@@ -8,14 +8,54 @@ on:
     branches: [main]
   pull_request:
 
+# Read-only token: these jobs only read the code.
+permissions:
+  contents: read
+
 jobs:
-  pytest:
+  pytest-versions:
+    name: pytest (${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # The oldest version the README promises, and the one it's developed with.
+        python-version: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
           cache: pip
-      - run: pip install -r requirements.txt
+          cache-dependency-path: requirements.lock
+      # The exact versions in requirements.lock, so CI can't break when a library releases a new version.
+      - run: pip install -r requirements.lock
       - run: pytest -v
+
+  # The branch rules require a check named "pytest": this job reports it, and only
+  # passes when the tests passed on every Python version above.
+  pytest:
+    needs: pytest-versions
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "pytest passed on every Python version"
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

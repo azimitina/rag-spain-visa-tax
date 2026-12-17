@@ -72,3 +72,25 @@ def test_manual_files_have_a_valid_header():
         assert doc.metadata["title"] and doc.metadata["url"].startswith("https://"), path.name
         assert doc.metadata["area"] in {"visa", "tax"}, path.name
         assert len(doc.page_content) > 500, path.name
+
+
+def test_missing_downloads_lists_sources_without_a_file(tmp_path):
+    import json
+
+    from split_into_chunks import missing_downloads
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    (raw / "a.txt").write_text("x", encoding="utf-8")
+    sources = tmp_path / "sources.json"
+    sources.write_text(json.dumps([{"id": "a"}, {"id": "b"}, {"id": "c"}]), encoding="utf-8")
+    assert missing_downloads(raw, sources) == ["b", "c"]
+
+
+def test_main_stops_when_nothing_was_downloaded(tmp_path, monkeypatch):
+    import pytest
+
+    import split_into_chunks
+    monkeypatch.setattr(split_into_chunks, "RAW_DIR", tmp_path)
+    with pytest.raises(SystemExit) as exit_info:
+        split_into_chunks.main()
+    assert "No downloaded pages" in str(exit_info.value)

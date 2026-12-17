@@ -33,7 +33,7 @@ Scores (higher is better, except "wrongly refused"):
   said I don't know  share of unanswerable questions that got "I don't know"
   wrongly refused  share of answerable questions that got "I don't know"
 
-Pass or fail: a full run checks the scores against PASS_BAR (for example at least 80%
+Pass or fail: a full run checks the scores against PASS_BAR (for example at least 70%
 correct answers and every unanswerable question refused). It prints PASS, or FAIL with the
 scores that missed, and then exits with code 1, so `python scripts/eval_answers.py && echo ok`
 works like `npm test`.
@@ -69,6 +69,7 @@ from openai import OpenAIError
 from pydantic import BaseModel, Field
 
 import ask
+from answer_format import split_languages
 from ask import ANSWERED, DEFAULT_CHAT_MODEL, answer_question, build_context, get_chat_model, get_keyword_index
 from vector_store import BUILD_HELP, explain_openai_error, get_vector_store, index_is_empty
 
@@ -145,12 +146,7 @@ def load_questions(path: Path = QUESTIONS_FILE) -> list[dict]:
     return questions
 
 
-def split_answer(answer: str) -> tuple[str, str]:
-    """The English and the Spanish part of a "## English ... ## Español ..." answer."""
-    parts = re.split(r"^## Español[ \t]*$", answer, maxsplit=1, flags=re.MULTILINE)
-    english = re.sub(r"^\s*## English[ \t]*\n", "", parts[0]).strip()
-    spanish = parts[1].strip() if len(parts) > 1 else ""
-    return english, spanish
+split_answer = split_languages  # the English and the Spanish part, without headings
 
 
 def citations_ok(answer: str, n_sources: int) -> bool:
@@ -243,10 +239,12 @@ LOWER_IS_BETTER = {"wrongly refused"}
 # The bar a full run must clear, or the script exits with an error, like a test suite going red.
 # It is a regression bar, not a target: it should only go red when something really got worse,
 # not because of run-to-run noise (one question is about 3 points). Set from 4 runs with the
-# 35 answerable questions (correct 74-86%, grounded 91-94%, "I don't know" always right).
+# first 35 answerable questions (correct 74-86%, grounded 91-94%, "I don't know" always right);
+# the set now has 45 answerable and 11 unanswerable questions, and the saved baseline
+# (82% correct, 91% grounded) still clears the bar comfortably.
 PASS_BAR = {
-    "correct": 0.70,            # at least 70% fully correct answers (25 of 35)
-    "grounded": 0.85,           # at most 5 answers with an unsupported claim
+    "correct": 0.70,            # at least 70% fully correct answers (32 of 45)
+    "grounded": 0.85,           # at most 6 of 45 answers with an unsupported claim
     "said I don't know": 1.0,   # every unanswerable question refused
     "wrongly refused": 0.0,     # no real question refused
 }

@@ -8,8 +8,10 @@ it is cheap and it tells us whether the problem is search or generation.
 
 Metrics, per search mode:
   hit@1  share of questions where the #1 chunk comes from the expected page
-  hit@K  share of questions where the expected page is anywhere in the top K chunks
-         (this is what the chat model sees; if it's missing here, the answer can't be good)
+  hit@K  share of questions where the expected page is in the top K (TOP_K = 10) chunks
+  found  share of questions where the expected page is anywhere in the results. The hybrid
+         modes send up to MAX_CHUNKS (36) chunks plus neighbours to the model, so this is
+         what the chat model sees; if it's missing here, the answer can't be good
   MRR    "mean reciprocal rank": 1 if the expected page is #1, 0.5 if #2, 0.33 if #3...
          averaged over all questions. Higher is better, 1.0 is perfect.
 
@@ -37,7 +39,9 @@ from ask import (
     ANSWERED, MIN_SIMILARITY, TOP_K, best_similarity, check_coverage, get_chat_model, get_keyword_index,
     retrieve, to_spanish_queries,
 )
-from vector_store import get_vector_store
+from openai import OpenAIError
+
+from vector_store import BUILD_HELP, explain_openai_error, get_vector_store, index_is_empty
 
 # (question, set of source_ids that contain the answer), grouped by the four parts the
 # app must cover for each visa. Each group is one column of the coverage grid in
@@ -215,6 +219,15 @@ MODES = ["english only", "keyword", "vector", "hybrid"]
 
 def main() -> None:
     store = get_vector_store()
+    if index_is_empty(store):
+        raise SystemExit(BUILD_HELP)
+    try:
+        run(store)
+    except OpenAIError as error:
+        raise SystemExit(explain_openai_error(error))
+
+
+def run(store) -> None:
     llm = get_chat_model()
     keyword_index = get_keyword_index()
     ranks: dict[str, list[int | None]] = {mode: [] for mode in MODES}
@@ -245,7 +258,7 @@ def main() -> None:
     print("\n" + "=" * 60)
     print_scores("ALL", ranks)
     # Per part of the coverage grid, for hybrid search (what ask.py uses).
-    print(f"\n{'part':<16} {'hit@1':>7} {'hit@' + str(TOP_K):>7} {'MRR':>7}")
+    print(f"\n{'part':<16} {'hit@1':>7} {'hit@' + str(TOP_K):>7} {'found':>7} {'MRR':>7}")
     start = 0
     for name, group in GROUPS.items():
         part = ranks["hybrid"][start:start + len(group)]
@@ -291,13 +304,14 @@ def print_visa_taxes(store, llm, keyword_index) -> None:
 def score_line(label: str, r: list[int | None]) -> str:
     n = len(r)
     hit1 = sum(1 for x in r if x == 1) / n
-    hitk = sum(1 for x in r if x) / n
+    hitk = sum(1 for x in r if x is not None and x <= TOP_K) / n  # in the top 10 only
+    found = sum(1 for x in r if x is not None) / n                  # at any rank
     mrr = sum(1 / x for x in r if x) / n
-    return f"{label:<16} {hit1:>7.0%} {hitk:>7.0%} {mrr:>7.2f}"
+    return f"{label:<16} {hit1:>7.0%} {hitk:>7.0%} {found:>7.0%} {mrr:>7.2f}"
 
 
 def print_scores(title: str, ranks: dict[str, list[int | None]]) -> None:
-    print(f"{'search mode':<16} {'hit@1':>7} {'hit@' + str(TOP_K):>7} {'MRR':>7}   ({len(GOLDEN_QUESTIONS)} questions)")
+    print(f"{'search mode':<16} {'hit@1':>7} {'hit@' + str(TOP_K):>7} {'found':>7} {'MRR':>7}   ({len(GOLDEN_QUESTIONS)} questions)")
     for mode, r in ranks.items():
         print(score_line(mode, r))
 
