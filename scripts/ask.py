@@ -778,15 +778,13 @@ def region_unknown(spanish_queries: list[str]) -> bool:
 # A sentence in which the model asks for the city itself ("Tell me which city...", "If you let me
 # know your region, ..."). add_city_question removes these before adding CITY_QUESTION, so
 # the answer asks once, not twice in slightly different words.
-# The ask must be addressed to the user ("tell me", "if you let me know") and come just before the
-# place, so a content sentence like "If you say you live in Spain more than 183 days, ... the
-# region you live in sets the regional scale [2]." is kept.
-_ASK = r"(tell me|let me know|if you (tell|share with|give) me|dime|indícame|si me (dices|indicas)|dígame)"
+# "if you say" is not an ask: "If you say you live in Spain more than 183 days, ... the region
+# you live in sets the regional scale [2]." is content and must be kept.
+_ASK = r"(tell me|let me know|if you (tell|share|let me know)|dime|indícame|si me (dices|indicas)|dígame)"
 _PLACE = r"(city|region|comunidad|ciudad|región|where you('ll| will)? live|dónde (vas a )?vivir?)"
 _SENTENCE = r"[^.!?\n]*"
-_NEAR = r"[^.!?\n]{0,40}?"  # a few words at most between the ask and the place
 OWN_CITY_QUESTION = re.compile(
-    rf"({_SENTENCE}\b{_ASK}\b{_NEAR}\b{_PLACE}{_SENTENCE}[.!?]?"
+    rf"({_SENTENCE}\b{_ASK}\b{_SENTENCE}\b{_PLACE}{_SENTENCE}[.!?]?"
     rf"|¿?{_SENTENCE}\b(which|what|en qué|qué) (city|region|ciudad|región|comunidad){_SENTENCE}\?)[ \t]*",
     re.IGNORECASE,
 )

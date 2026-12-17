@@ -37,10 +37,15 @@ def test_choose_encoding_ignores_utf8_outside_a_meta_tag():
     assert choose_encoding(FakeResponse(content=page, apparent_encoding="windows-1252")) == "windows-1252"
 
 
-def test_choose_encoding_trusts_the_header_first():
-    page = b'<html><head><meta charset="utf-8"></head></html>'
+def test_choose_encoding_trusts_the_page_over_a_wrong_header():
+    page = '<html><head><meta charset="utf-8"></head>Económicas</html>'.encode()
     response = FakeResponse(content=page, content_type="text/html; charset=ISO-8859-1")
-    assert choose_encoding(response) == "iso-8859-1"
+    assert choose_encoding(response) == "utf-8"
+
+
+def test_choose_encoding_uses_the_header_when_the_page_says_nothing():
+    response = FakeResponse(content=b"<html>x</html>", content_type="text/html; charset=UTF-8")
+    assert choose_encoding(response) == "utf-8"
 
 
 def test_choose_encoding_reads_the_http_equiv_meta_tag():

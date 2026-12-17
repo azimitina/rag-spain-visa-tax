@@ -94,17 +94,19 @@ CHARSET_IN_META = re.compile(rb"<meta[^>]*charset\s*=\s*[\"']?\s*([\w-]+)", re.I
 def choose_encoding(response: requests.Response) -> str:
     """Pick the text encoding so accents (á, é, ñ) come out right.
 
-    In order: the charset the server sends in its Content-Type header, then the one the page
-    declares in a <meta> tag, then requests' guess. Some AEAT pages send no charset header,
-    and the guess garbles "Económicas" into "EconÃ³micas", so the <meta> tag matters. Only a
-    real <meta> tag counts: "utf-8" anywhere else (say, in a script URL) says nothing.
+    In order: the charset the page declares in a <meta> tag, then the one the server sends in
+    its Content-Type header, then requests' guess. Some AEAT pages send no charset header, and
+    the guess garbles "Económicas" into "EconÃ³micas", so the <meta> tag matters. The page's
+    own tag comes first because servers often send a default charset that is wrong for the
+    page; that is also what the earlier version effectively did. Only a real <meta> tag
+    counts: "utf-8" anywhere else (say, in a script URL) says nothing.
     """
-    header = CHARSET_IN_HEADER.search(response.headers.get("Content-Type", ""))
-    if header:
-        return header.group(1).lower()
     meta = CHARSET_IN_META.search(response.content[:3000])
     if meta:
         return meta.group(1).decode("ascii").lower()
+    header = CHARSET_IN_HEADER.search(response.headers.get("Content-Type", ""))
+    if header:
+        return header.group(1).lower()
     return response.apparent_encoding
 
 

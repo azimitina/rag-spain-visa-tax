@@ -619,9 +619,14 @@ def test_remove_own_city_question_keeps_content_sentences():
     assert remove_own_city_question(text) == text
 
 
-def test_remove_own_city_question_still_removes_the_models_own_ask():
+@pytest.mark.parametrize("ask", [
+    "If you let me know your region, I can add it.",
+    "If you share your city, I can show the regional scale.",
+    "Tell me which city you'll live in and I'll add that region's scale.",
+])
+def test_remove_own_city_question_still_removes_the_models_own_ask(ask):
     from ask import remove_own_city_question
-    assert remove_own_city_question("State scale [1]. If you let me know your region, I can add it.") == "State scale [1]."
+    assert remove_own_city_question(f"State scale [1]. {ask}") == "State scale [1]."
 
 
 def test_system_prompt_treats_sources_as_data():

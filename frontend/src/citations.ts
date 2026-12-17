@@ -55,11 +55,14 @@ export function hostOf(url: string) {
   }
 }
 
+// Every official site the app's sources come from (data/sources.json and data/manual/).
+const OFFICIAL_DOMAINS = ['gob.es', 'boe.es', 'seg-social.es']
+
 /**
  * Should a link in an answer be clickable? Only when it points to a site the answer's sources
- * come from, or another official Spanish government site (.gob.es). The answer is written by a
- * model from web pages, so a link elsewhere could come from text planted in a page: it is
- * shown as plain text instead.
+ * come from, or one of the official sites above. The answer is written by a model from web
+ * pages, so a link elsewhere could come from text planted in a page: it is shown as plain
+ * text instead.
  */
 export function isTrustedLink(href: string, sources: Source[]): boolean {
   let host: string
@@ -70,5 +73,6 @@ export function isTrustedLink(href: string, sources: Source[]): boolean {
   } catch {
     return false
   }
-  return host.endsWith('.gob.es') || sources.some((source) => hostOf(source.url) === host)
+  const official = OFFICIAL_DOMAINS.some((domain) => host === domain || host.endsWith(`.${domain}`))
+  return official || sources.some((source) => hostOf(source.url) === host)
 }

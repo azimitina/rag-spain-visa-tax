@@ -52,14 +52,17 @@ describe('citationIndex', () => {
 describe('isTrustedLink', () => {
   const sources = [source('https://www.boe.es/buscar/act.php', [1])]
 
-  it('allows source hosts and official .gob.es sites', () => {
+  it('allows source hosts and the official sites', () => {
     expect(isTrustedLink('https://boe.es/other', sources)).toBe(true)
     expect(isTrustedLink('https://sede.agenciatributaria.gob.es/x', sources)).toBe(true)
+    expect(isTrustedLink('https://www.seg-social.es/wps/portal', [])).toBe(true)
+    expect(isTrustedLink('https://www.boe.es/buscar/act.php', [])).toBe(true)
   })
 
   it('refuses other sites and non-web links', () => {
     expect(isTrustedLink('https://evil.example/login', sources)).toBe(false)
     expect(isTrustedLink('https://gob.es.evil.example', sources)).toBe(false)
+    expect(isTrustedLink('https://notseg-social.es', sources)).toBe(false)
     expect(isTrustedLink('javascript:alert(1)', sources)).toBe(false)
     expect(isTrustedLink('not a url', sources)).toBe(false)
   })
