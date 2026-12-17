@@ -33,6 +33,7 @@ from fastapi.responses import JSONResponse
 from openai import OpenAIError
 from pydantic import BaseModel, Field, StringConstraints
 
+from answer_format import split_languages
 from ask import HISTORY_TURNS, answer_question, get_chat_model, get_keyword_index, group_sources
 from vector_store import BUILD_HELP, CHUNKS_FILE, explain_openai_error, get_vector_store, index_is_empty
 
@@ -200,18 +201,6 @@ async def validation_error(request: Request, error: RequestValidationError) -> J
 
 
 # --- helpers --------------------------------------------------------------------------------
-
-def split_languages(answer: str) -> tuple[str, str]:
-    """Split "## English ... ## Español ..." into its two parts.
-
-    If the model ignored the format, the whole text goes in the English part, so the UI
-    always has something to show.
-    """
-    match = re.fullmatch(r"\s*## English[ \t]*\n(.*?)^## Español[ \t]*\n(.*)", answer, re.DOTALL | re.MULTILINE)
-    if not match:
-        return answer.strip(), ""
-    return match[1].strip(), match[2].strip()
-
 
 # --- routes -----------------------------------------------------------------------------------
 # Plain `def`, not `async def`: the OpenAI and Chroma calls block, and FastAPI runs plain

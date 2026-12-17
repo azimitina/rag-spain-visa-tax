@@ -69,6 +69,7 @@ from openai import OpenAIError
 from pydantic import BaseModel, Field
 
 import ask
+from answer_format import split_languages
 from ask import ANSWERED, DEFAULT_CHAT_MODEL, answer_question, build_context, get_chat_model, get_keyword_index
 from vector_store import BUILD_HELP, explain_openai_error, get_vector_store, index_is_empty
 
@@ -145,12 +146,7 @@ def load_questions(path: Path = QUESTIONS_FILE) -> list[dict]:
     return questions
 
 
-def split_answer(answer: str) -> tuple[str, str]:
-    """The English and the Spanish part of a "## English ... ## Español ..." answer."""
-    parts = re.split(r"^## Español[ \t]*$", answer, maxsplit=1, flags=re.MULTILINE)
-    english = re.sub(r"^\s*## English[ \t]*\n", "", parts[0]).strip()
-    spanish = parts[1].strip() if len(parts) > 1 else ""
-    return english, spanish
+split_answer = split_languages  # the English and the Spanish part, without headings
 
 
 def citations_ok(answer: str, n_sources: int) -> bool:
