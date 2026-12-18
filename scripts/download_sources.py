@@ -193,6 +193,70 @@ def find_main_content(soup):
     return soup.find("main") or soup.body or soup
 
 
+def _span(cell, name: str) -> int:
+    try:
+        return max(1, int(cell.get(name, 1)))
+    except (TypeError, ValueError):
+        return 1
+
+
+def table_grid(table) -> list[list[str]]:
+    """The table as a grid, with each spanning cell copied into every slot it covers.
+
+    Like the layout a browser computes: a header with colspan="2" sits above two columns,
+    a cell with rowspan="2" fills the same column in the next row too.
+    """
+    grid: dict[tuple[int, int], str] = {}
+    rows = table.find_all("tr")
+    for r, row in enumerate(rows):
+        c = 0
+        for cell in row.find_all(["td", "th"]):
+            while (r, c) in grid:  # skip slots filled by a rowspan from above
+                c += 1
+            text = cell.get_text(" ", strip=True)
+            for dr in range(_span(cell, "rowspan")):
+                for dc in range(_span(cell, "colspan")):
+                    grid[(r + dr, c + dc)] = text
+            c += _span(cell, "colspan")
+    width = max((c for _r, c in grid), default=-1) + 1
+    return [[grid.get((r, c), "") for c in range(width)] for r in range(len(rows))]
+
+
+def table_to_text(table) -> str:
+    """One line per row, cells separated by " | ".
+
+    A table whose top row has merged cells (a heading over two sub-columns, such as
+    "Liechtenstein" over "Hasta 10-07-2021 | Desde 11-07-2021") loses its layout when
+    flattened: 4 rates end up under 3 headings, and the model can pair them wrongly. For
+    those tables only, each value is written with its full column heading instead:
+    "Liechtenstein (Hasta 10-07-2021): 24%". Tables without merged headings stay as they were.
+    """
+    rows = table.find_all("tr")
+    if not rows:
+        return table.get_text(" ", strip=True)
+    first = rows[0].find_all(["td", "th"])
+    spanning = any(_span(cell, "colspan") > 1 or _span(cell, "rowspan") > 1 for cell in first)
+    if not spanning:
+        return "\n".join(" | ".join(cell.get_text(" ", strip=True) for cell in row.find_all(["td", "th"])) for row in rows)
+
+    grid = table_grid(table)
+    # The heading rows: as deep as the tallest heading cell, and at least two when a heading
+    # spans sub-columns (the sub-column labels are in the next row).
+    depth = max(_span(cell, "rowspan") for cell in first)
+    if any(_span(cell, "colspan") > 1 for cell in first):
+        depth = max(depth, 2)
+    depth = min(depth, len(grid))
+    labels = []
+    for c in range(len(grid[0]) if grid else 0):
+        parts = list(dict.fromkeys(grid[r][c] for r in range(depth) if grid[r][c]))
+        labels.append(parts[0] + (f" ({', '.join(parts[1:])})" if parts[1:] else "") if parts else "")
+    lines = []
+    for row in grid[depth:]:
+        cells = [f"{label}: {value}" if label and value else value for label, value in zip(labels, row)]
+        lines.append(" | ".join(cell for cell in cells if cell))
+    return "\n".join(lines)
+
+
 def html_to_text(html: str) -> str:
     """Keep only the readable text of the page."""
     soup = BeautifulSoup(html, "html.parser")
@@ -211,9 +275,8 @@ def html_to_text(html: str) -> str:
     for br in main.find_all("br"):
         br.replace_with("\n")
     # Tables: write each row on one line, with cells separated by " | ".
-    for row in main.find_all("tr"):
-        cells = [cell.get_text(" ", strip=True) for cell in row.find_all(["td", "th"])]
-        row.replace_with("\n" + " | ".join(cells) + "\n")
+    for table in main.find_all("table"):
+        table.replace_with("\n" + table_to_text(table) + "\n")
     for tag in main.find_all(BLOCK_TAGS):
         tag.insert_before("\n")
         tag.insert_after("\n")

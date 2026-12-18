@@ -171,3 +171,36 @@ def test_main_exits_with_an_error_when_a_page_fails(monkeypatch, capsys):
         download_sources.main()
     assert "Failed sources: bad" in str(exit_info.value)
     assert "--only bad" in str(exit_info.value)
+
+
+IRNR_TABLE_TH = """<main><p>Tipo de gravamen a aplicar</p><table>
+<tr><th rowspan="2">Residentes UE, Islandia y Noruega</th><th colspan="2">Liechtenstein</th><th rowspan="2">Resto contribuyentes</th></tr>
+<tr><th>Hasta 10-07-2021</th><th>Desde 11-07-2021</th></tr>
+<tr><td>19%</td><td>24%</td><td>19%</td><td>24%</td></tr>
+</table></main>"""
+
+
+def test_a_table_with_a_merged_heading_labels_every_value():
+    # Flattened as before, 4 rates sat under 3 headings and the model paired them wrongly.
+    assert html_to_text(IRNR_TABLE_TH).splitlines() == [
+        "Tipo de gravamen a aplicar",
+        "Residentes UE, Islandia y Noruega: 19% | Liechtenstein (Hasta 10-07-2021): 24% | "
+        "Liechtenstein (Desde 11-07-2021): 19% | Resto contribuyentes: 24%",
+    ]
+
+
+def test_merged_headings_in_td_cells_work_the_same():
+    html = IRNR_TABLE_TH.replace("<th", "<td").replace("</th>", "</td>")
+    assert "Liechtenstein (Desde 11-07-2021): 19%" in html_to_text(html)
+
+
+def test_a_colspan_heading_without_rowspans():
+    html = """<table><tr><td></td><td colspan="2">Base</td></tr>
+    <tr><td>Tramo</td><td>mínima</td><td>máxima</td></tr>
+    <tr><td>1</td><td>653,59</td><td>718,94</td></tr></table>"""
+    assert html_to_text(html).splitlines() == ["Tramo: 1 | Base (mínima): 653,59 | Base (máxima): 718,94"]
+
+
+def test_tables_without_merged_headings_are_unchanged():
+    html = """<table><tr><th>Tramo</th><th>Base mínima</th></tr><tr><td>1</td><td colspan="2">653,59</td></tr></table>"""
+    assert html_to_text(html).splitlines() == ["Tramo | Base mínima", "1 | 653,59"]
