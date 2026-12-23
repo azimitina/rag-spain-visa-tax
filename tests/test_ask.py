@@ -1166,6 +1166,7 @@ def test_system_prompt_gives_both_digital_nomad_routes_and_adds_up_family_income
     from ask import SYSTEM_PROMPT
     assert "Never write that they must be outside Spain to apply" in SYSTEM_PROMPT
     assert "added on top of the holder's 200%" in SYSTEM_PROMPT
+    assert "never write that the applicant needs a year with it" in SYSTEM_PROMPT
 
 
 def nomad_requirement_docs():
