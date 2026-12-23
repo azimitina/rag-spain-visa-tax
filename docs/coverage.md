@@ -29,7 +29,7 @@ Each column has matching test questions in `scripts/eval_retrieval.py` (the `REQ
 - **Social Security agreements with countries other than the US:** only the Spain–US sheet is indexed. The Seguridad Social page that lists every bilateral agreement is on seg-social.es, which blocks scripts, so it would have to be hand-saved in `data/manual/`.
 - **Double taxation for countries other than the US:** the treaty list says which countries have a treaty, but only the US has a guide on how its income is taxed and its full treaty text.
 - **MEI rate for employees:** the Régimen General page names the intergenerational equity mechanism (MEI) but gives no rate, so the employee totals in `scripts/rate_totals.py` leave it out and say so.
-- **Income tax in the País Vasco and Navarra:** they collect their own income tax (régimen foral). Their agreements with the state (Concierto Económico, Ley 12/2002; Convenio Económico, Ley 28/1990) are indexed and say so, but their own IRPF rates are not. The app adds a note instead of giving the state scale, which doesn't apply there.
+- **Income tax in the País Vasco and Navarra:** they collect their own income tax (régimen foral). The income tax articles of their agreements with the state (Concierto Económico, Ley 12/2002; Convenio Económico, Ley 28/1990) are hand-saved and say so, but their own IRPF rates are not. The app adds a note instead of giving the state scale, which doesn't apply there.
 - **Tarifa plana amount for 2026:** the law leaves it to the yearly budget law, and the Seguridad Social page still shows the 2023–2025 figure (€80/month).
 
 ## Hand-saved sources
@@ -39,6 +39,7 @@ seg-social.es blocks scripts, so its pages were read in a browser and saved in `
 when the rates change. The reduced RETA fee for new autónomos ("tarifa plana") comes from the Seguridad Social page
 (€80/month for 2023–2025; no official 2026 figure yet) and article 38 ter of Ley 20/2007, cut out
 of the long BOE text.
+The income tax articles of the Basque Concierto Económico (Ley 12/2002: arts. 6, 7 and 43.Uno–Tres) and Navarra's Convenio Económico (Ley 28/1990: arts. 1, 8, 9 and 10) are also cut out of the BOE texts, word for word; they are only searched when the user names a place there.
 
 The digital nomad visa is held either as an employee (Régimen General, Beckham via the telework
 route) or as a self-employed professional (RETA, modelo 130, at most 20% Spanish clients);
