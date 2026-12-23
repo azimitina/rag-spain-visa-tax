@@ -46,7 +46,7 @@ The result is about 1,300 chunks (average about 810 characters). Each chunk gets
 
 ## Official sources
 
-74 pages and PDFs, listed in [`data/sources.json`](data/sources.json), plus 5 hand-saved pages in [`data/manual/`](data/manual/):
+74 pages and PDFs, listed in [`data/sources.json`](data/sources.json), plus 7 hand-saved pages in [`data/manual/`](data/manual/):
 
 | Source | What it covers |
 |---|---|
@@ -54,7 +54,7 @@ The result is about 1,300 chunks (average about 810 characters). Each chunk gets
 | Unidad de Grandes Empresas (UGE) | Digital nomad and highly qualified professional permits (Ley 14/2013), document lists for applicants and family, FAQs |
 | Agencia Tributaria | Income tax return (Renta 2025), income tax brackets (state, savings, every region, and the Beckham 24% / 47% scale), the Beckham regime, tax residence, non-residents, self-employed taxes (modelo 130, IVA, and when services to clients abroad carry no Spanish VAT), the list of countries with a double taxation treaty, the guide for Spanish residents with US income, and the deduction for tax already paid abroad |
 | Seguridad Social | 2026 contribution rates for the self-employed (RETA) and employees, who must join RETA, and the reduced fee for new autónomos (tarifa plana, €80/month for 2023–2025) |
-| BOE | Ley 14/2013 (full consolidated text) and the Spain–US Social Security agreement (1986): which country you pay into when hired locally, posted (*desplazado*) or self-employed; the Spain–US tax treaty (1990, consolidated): which country taxes a salary, pension or other income |
+| BOE | Ley 14/2013 (full consolidated text) and the Spain–US Social Security agreement (1986): which country you pay into when hired locally, posted (*desplazado*) or self-employed; the Spain–US tax treaty (1990, consolidated): which country taxes a salary, pension or other income; the income tax articles of the Basque Concierto Económico (Ley 12/2002) and Navarra's Convenio Económico (Ley 28/1990), which give those regions their own income tax |
 
 [`docs/coverage.md`](docs/coverage.md) shows which official page answers each visa × requirements, switching, family, taxes and duration, and what is still missing.
 
@@ -230,7 +230,7 @@ The API keeps no state: for follow-ups, send earlier turns back as `history`, us
 | `python scripts/eval_answers.py --checks` | The known problems testers found (`data/eval/check_questions.json`): each question 3 times, and a question fails if it passes in fewer than half the runs (`--runs 5` for more). Kept apart from the 56, which stay sealed | Yes (about $1 a run) |
 
 ```bash
-pytest          # 290 tests, about 2 seconds
+pytest          # 293 tests, about 2 seconds
 pytest -v       # one line per test
 ```
 
