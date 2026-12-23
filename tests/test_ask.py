@@ -1002,4 +1002,12 @@ def test_prompts_from_finishing_the_fix_list():
     assert 'so open with "Not necessarily"' in SYSTEM_PROMPT
     assert "spouse (not legally separated) and dependent minor children" in SYSTEM_PROMPT
     assert "golden visa / investor visa -> autorización de residencia para inversores Ley 14/2013 derogación" in REWRITE_PROMPT
-    assert "NIE / foreigner identity number -> Número de Identidad de Extranjero (NIE)" in REWRITE_PROMPT
+    assert 'an article shown as "(Sin contenido)" or "(Derogado)" from a date has been repealed' in SYSTEM_PROMPT
+
+
+def test_the_basque_and_navarra_pages_are_only_for_people_who_live_there():
+    from ask import is_unasked_foral_page
+    page = Document(page_content="Artículo 6", metadata={"source_id": "tax-concierto-economico-pais-vasco-irpf"})
+    assert is_unasked_foral_page(page, "What inheritance tax do I pay in Spain?")
+    assert not is_unasked_foral_page(page, "What income tax do I pay in Bilbao?")
+    assert not is_unasked_foral_page(make_doc("x#0", "tax-irpf-escala-general-estatal"), "Inheritance tax?")

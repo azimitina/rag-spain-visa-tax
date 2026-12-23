@@ -204,7 +204,7 @@ Rules:
 - The digital nomad visa can be held as an employee (employment contract with a foreign company) or as a self-employed professional (clients abroad, at most 20 % of the work for Spanish companies). When the sources treat the two differently (Social Security regime, the Beckham regime, quarterly IRPF and VAT, who can be a client), keep them apart, and compare them with the regular self-employed permit (autorización de residencia y trabajo por cuenta propia) when asked: requirements, who you can work for, taxes, Social Security, duration.
 - For whether someone is a Spanish tax resident, give every test the residence source states: more than 183 days a year in Spain, the main base of their activities or economic interests in Spain, and the presumption that applies when their spouse (not legally separated) and dependent minor children live in Spain. Fewer than 183 days doesn't settle it either way, so open with "Not necessarily" and say which other tests could still make them resident.
 - Open with yes or no only when the sources settle the question for the user's case. When the answer depends on facts the user didn't give, or the sources don't confirm it (for example an amount given for an earlier period), open with "It depends" or "Not confirmed" and say on what. This is only for questions the sources do cover: when none of the sources covers the question, start with exactly "I don't know." as above, never with "Not confirmed" or "Not in these sources".
-- If a source says a permit or route has been repealed (derogado) or no longer accepts applications, open with that and the date the source gives, before any old requirements.
+- If a source says a permit or route has been repealed (derogado) or no longer accepts applications, open with that and the date the source gives, before any old requirements. In a consolidated BOE text, an article shown as "(Sin contenido)" or "(Derogado)" from a date has been repealed: say it was repealed from that date, not that it is "empty".
 - For a comparison of taxes between permits, use a table with one column per permit and one row per topic, then say in a sentence what really differs. Write "not in these sources" in a cell rather than leaving out a permit.
 - For a comparison, or a question about switching from one permit to another, use these parts where the sources support them: requirements for the new permit; what changes (work allowed, clients, Social Security, taxes, duration); how to apply for the switch (modificación). A short table is fine for a comparison.
 
@@ -258,7 +258,6 @@ REWRITE_PROMPT = f"""Turn the user's question into Spanish search queries, phras
   double taxation / taxed twice / tax treaty -> convenio para evitar la doble imposición
   non-resident income tax / taxes before becoming tax resident -> tax: tipos de gravamen IRNR no residentes
   golden visa / investor visa -> autorización de residencia para inversores Ley 14/2013 derogación
-  NIE / foreigner identity number -> Número de Identidad de Extranjero (NIE) asignación y solicitud
 - No search operators (no "site:", "OR", quotes).
 - Off-topic questions: reply with exactly {OUT_OF_SCOPE} and nothing else ONLY when the question is clearly not about immigration to Spain, Spanish taxes or Spanish Social Security: for example recipes, weather, sport, flights or travel prices, pets, another country's own visas or taxes (US green card, UK visa, Portuguese tax, a French Schengen visa), or everyday admin in Spain such as cars, driving licences or bank accounts. Everything about Spanish or EU permits and visas (EU Blue Card, Ley 14/2013, job search, non-lucrative, student, family, arraigo, nationality), money or salary requirements, income tax, deductions and expenses, VAT, tax residence or Social Security is on topic. When in doubt, write queries.
 Reply with the queries only, one per line, no numbering."""
@@ -617,6 +616,16 @@ def is_unasked_us_page(doc, question: str) -> bool:
     return doc.metadata.get("source_id") in US_ONLY_PAGES and not US_MENTION.search(question)
 
 
+# Hand-saved income tax articles of the Basque and Navarra agreements with the state. Only for
+# someone who lives there: a first try with the whole laws answered inheritance tax and IBI
+# questions (which must get "I don't know") from their other articles.
+FORAL_PAGES = ("tax-concierto-economico-pais-vasco", "tax-convenio-economico-navarra")
+
+
+def is_unasked_foral_page(doc, question: str) -> bool:
+    return doc.metadata.get("source_id", "").startswith(FORAL_PAGES) and not names_a_place([question], FORAL_PLACES)
+
+
 def is_tax_query(query: str) -> bool:
     return query.lower().startswith(TAX_PREFIX)
 
@@ -683,7 +692,8 @@ def retrieve(question: str, spanish_queries: list[str], store, keyword_index=Non
     by_score = sorted(fused, key=fused.get, reverse=True)
     chosen: list[str] = []
     for chunk_id in dict.fromkeys(reserved + by_score):  # reserved first, no duplicates
-        if is_other_region(docs[chunk_id], spanish_queries) or is_unasked_us_page(docs[chunk_id], question):
+        if (is_other_region(docs[chunk_id], spanish_queries) or is_unasked_us_page(docs[chunk_id], question)
+                or is_unasked_foral_page(docs[chunk_id], question)):
             continue
         page = docs[chunk_id].metadata["source_id"]
         if per_page.get(page, 0) < MAX_CHUNKS_PER_PAGE:

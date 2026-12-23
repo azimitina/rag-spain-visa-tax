@@ -258,24 +258,6 @@
         "url": "https://sede.agenciatributaria.gob.es/Sede/procedimientoini/G606.shtml"
     },
     {
-        "id": "tax-concierto-economico-pais-vasco",
-        "area": "tax",
-        "title": "BOE: Ley 12/2002, Concierto Económico con la Comunidad Autónoma del País Vasco (IRPF de las Diputaciones Forales, texto consolidado)",
-        "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2002-9969"
-    },
-    {
-        "id": "tax-convenio-economico-navarra",
-        "area": "tax",
-        "title": "BOE: Ley 28/1990, Convenio Económico entre el Estado y la Comunidad Foral de Navarra (IRPF de Navarra, texto consolidado)",
-        "url": "https://www.boe.es/buscar/act.php?id=BOE-A-1990-31117"
-    },
-    {
-        "id": "visa-nie-documentacion-extranjeros",
-        "area": "visa",
-        "title": "Ministerio del Interior: documentación de las personas extranjeras, Número de Identidad de Extranjero (NIE) y TIE",
-        "url": "https://www.interior.gob.es/opencms/es/servicios-al-ciudadano/tramites-y-gestiones/extranjeria/regimen-general/documentacion-de-las-personas-extranjeras/index.html"
-    },
-    {
         "id": "visa-boe-ley-14-2013",
         "area": "visa",
         "title": "BOE: Ley 14/2013, de apoyo a los emprendedores y su internacionalización (texto consolidado)",
