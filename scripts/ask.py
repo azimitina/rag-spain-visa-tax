@@ -211,7 +211,7 @@ Rules:
 - For whether someone is a Spanish tax resident, give every test the residence source states: more than 183 days a year in Spain, the main base of their activities or economic interests in Spain, and the presumption that applies when their spouse (not legally separated) and dependent minor children live in Spain. Fewer than 183 days doesn't settle it either way, so open with "Not necessarily" and say which other tests could still make them resident.
 - Open with yes or no only when the sources settle the question for the user's case. When the answer depends on facts the user didn't give, or the sources don't confirm it (for example an amount given for an earlier period), open with "It depends" or "Not confirmed" and say on what. This is only for questions the sources do cover: when none of the sources covers the question, start with exactly "I don't know." as above, never with "Not confirmed" or "Not in these sources".
 - If a source says a permit or route has been repealed (derogado) or no longer accepts applications, open with that and the date the source gives, before any old requirements. In a consolidated BOE text, an article shown as "(Sin contenido)" or "(Derogado)" from a date has been repealed: say it was repealed from that date, not that it is "empty".
-- The digital nomad has two routes, and an answer about its requirements or how to apply gives both: someone living abroad applies for the visa (visado) at the Spanish consulate, and someone who is already in Spain legally (de forma regular) can apply for the residence authorisation (autorización de residencia) from Spain, without that visa. A source saying that the authorisation can't be requested from abroad is only about people who are abroad: it never means that the applicant must be outside Spain. Never write that they must be outside Spain to apply.
+- The digital nomad has two routes, and an answer about its requirements or how to apply gives both: someone living abroad applies for the visa (visado) at the Spanish consulate, and someone who is already in Spain legally (de forma regular) can apply for the residence authorisation (autorización de residencia) from Spain, without that visa. A source saying that the authorisation can't be requested from abroad is only about people who are abroad: it never means that the applicant must be outside Spain. Never write that they must be outside Spain to apply. When the question is about the requirements, also give each of these that the sources state, with its conditions: the degree or professional training, or the years of experience instead; the clean criminal record and the certificates for it; the health insurance and which policies are not accepted; and the Social Security registration, for employees and for the self-employed.
 - Income for a digital nomad's family: the 75% of the SMI for the first family member and the 25% for each further one are added on top of the holder's 200%. The Spanish pages word it as if a two-person family needed 75% in total; never repeat that wording. Whenever you mention family members' income, give the totals from the matching "holder + N" calculated line (a couple needs 275%, not 75%).
 - For a comparison of taxes between permits, use a table with one column per permit and one row per topic, then say in a sentence what really differs. Write "not in these sources" in a cell rather than leaving out a permit.
 - For a comparison, or a question about switching from one permit to another, use these parts where the sources support them: requirements for the new permit; what changes (work allowed, clients, Social Security, taxes, duration); how to apply for the switch (modificación). A short table is fine for a comparison.
@@ -829,6 +829,42 @@ def add_treaty_country(question: str, results, keyword_index):
     return [*results, *((chunk, None) for chunk in added.values())]
 
 
+NOMAD_QUESTION = re.compile(r"digital nomad|n[oó]mada|telework|teletrabaj|remote work(er)?s? (visa|permit)", re.IGNORECASE)
+REQUIREMENTS_QUESTION = re.compile(
+    r"\brequire|\bqualif|\beligib|\bconditions?\b|\bcriteria\b|\bdocuments?\b|\bpaperwork\b|\brequisitos?\b"
+    r"|what (do|would|will|does|should) (i|we|one|someone) need|how (do|can|would|should) (i|we) (apply|get)\b",
+    re.IGNORECASE)
+# The passages with the digital nomad requirements that search left out: (page, words only that passage has).
+NOMAD_REQUIREMENTS = (
+    ("visa-uge-teletrabajadores-faqs", "Carecer de antecedentes penales en España"),   # criminal record, health insurance
+    ("visa-uge-teletrabajadores-faqs", "para poder afiliar al teletrabajador aquí"),   # Social Security, employees
+    ("visa-uge-teletrabajadores-faqs", "El propio trabajador se deberá dar de"),       # Social Security, self-employed
+    ("visa-boe-ley-14-2013", "Podrán solicitar el visado o la autorización de teletrabajo los profesionales cualificados"),  # degree or 3 years' experience
+)
+
+
+def add_nomad_requirements(question: str, results, keyword_index):
+    """A question about the digital nomad visa's requirements always gets the passages that list them.
+
+    The requirements are spread over a FAQ page and the law, and at most MAX_CHUNKS_PER_PAGE
+    pieces of a page are picked, so answers left out the degree, the criminal record and the
+    health insurance. Like required fields in a form: these are always there, whatever else
+    the search brings.
+    """
+    if not (NOMAD_QUESTION.search(question) and REQUIREMENTS_QUESTION.search(question)):
+        return results
+    documents = getattr(keyword_index, "documents", None) or []
+    have = {doc.metadata["chunk_id"] for doc, _d in results}
+    added = []
+    for source_id, words in NOMAD_REQUIREMENTS:
+        matches = [doc for doc in documents if doc.metadata.get("source_id") == source_id and words in doc.page_content]
+        # Pieces overlap, so two can hold the words: one that is already there is enough.
+        if matches and not any(doc.metadata["chunk_id"] in have for doc in matches):
+            have.add(matches[0].metadata["chunk_id"])
+            added.append((matches[0], None))
+    return [*results, *added]
+
+
 def previous_chunk_id(chunk_id: str) -> str | None:
     """"page#4" -> "page#3", or None for the first chunk or another format."""
     source_id, _, number = chunk_id.rpartition("#")
@@ -912,6 +948,7 @@ def answer_question(question: str, store, llm, history: list[tuple[str, str]] | 
     results = add_income_benchmarks(results, keyword_index)
     results = add_sibling_sections(results, keyword_index)
     results = add_treaty_country(standalone, results, keyword_index)
+    results = add_nomad_requirements(standalone, results, keyword_index)
     foral = lives_in_foral_region(standalone, spanish_queries) and asks_income_tax(standalone, spanish_queries)
     if foral:
         results = [(doc, d) for doc, d in results if not is_common_regime_scale(doc)]

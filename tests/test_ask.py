@@ -1166,3 +1166,52 @@ def test_system_prompt_gives_both_digital_nomad_routes_and_adds_up_family_income
     from ask import SYSTEM_PROMPT
     assert "Never write that they must be outside Spain to apply" in SYSTEM_PROMPT
     assert "added on top of the holder's 200%" in SYSTEM_PROMPT
+
+
+def nomad_requirement_docs():
+    from ask import NOMAD_REQUIREMENTS
+    return [Document(page_content=f"... {words} ...", metadata={"chunk_id": f"{source_id}#{i}", "source_id": source_id})
+            for i, (source_id, words) in enumerate(NOMAD_REQUIREMENTS)]
+
+
+@pytest.mark.parametrize("question", [
+    "What are the requirements for the digital nomad visa?",
+    "How do I apply for the digital nomad visa?",
+    "Do I qualify for the digital nomad visa?",
+])
+def test_a_nomad_requirements_question_gets_every_requirement_passage(question):
+    from ask import add_nomad_requirements
+    docs = nomad_requirement_docs()
+    found = [(docs[0], 0.2)]  # search already picked this one
+    results = add_nomad_requirements(question, found, type("K", (), {"documents": docs})())
+    assert results == [(docs[0], 0.2), *((doc, None) for doc in docs[1:])]
+
+
+def test_overlapping_requirement_passages_are_added_once():
+    from ask import NOMAD_REQUIREMENTS, add_nomad_requirements
+    faqs, words = NOMAD_REQUIREMENTS[0]
+    first, second = (Document(page_content=words, metadata={"chunk_id": f"{faqs}#{n}", "source_id": faqs}) for n in (6, 7))
+    index = type("K", (), {"documents": [first, second]})()
+    question = "Digital nomad visa requirements?"
+    assert add_nomad_requirements(question, [], index) == [(first, None)]
+    assert add_nomad_requirements(question, [(second, 0.3)], index) == [(second, 0.3)]
+
+
+@pytest.mark.parametrize("question", [
+    "What are the requirements for the non-lucrative visa?",
+    "What taxes do I pay on the digital nomad visa?",
+])
+def test_other_questions_get_no_nomad_requirement_passages(question):
+    from ask import add_nomad_requirements
+    assert add_nomad_requirements(question, [], type("K", (), {"documents": nomad_requirement_docs()})()) == []
+
+
+def test_the_requirement_passages_are_in_the_saved_pages():
+    """If the FAQ or the law is reworded, this says which passage to update. Needs the downloaded pages."""
+    from ask import CHUNKS_FILE, NOMAD_REQUIREMENTS, get_keyword_index
+    if not CHUNKS_FILE.exists():
+        pytest.skip("no data/chunks/chunks.jsonl here (it isn't in git)")
+    documents = get_keyword_index().documents
+    missing = [words for source_id, words in NOMAD_REQUIREMENTS
+               if not any(doc.metadata["source_id"] == source_id and words in doc.page_content for doc in documents)]
+    assert missing == []
