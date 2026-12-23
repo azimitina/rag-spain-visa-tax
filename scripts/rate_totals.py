@@ -162,7 +162,7 @@ SMI_RULE = (200, 75, 25)
 IPREM_RULE = (400, 100)
 
 
-SMI_MENTION = re.compile(r"\bSMI\b|salario m[ií]nimo", re.IGNORECASE)
+SMI_MENTION = re.compile(r"\bSMI\b|salario m[ií]nimo|minimum wage", re.IGNORECASE)
 IPREM_MENTION = re.compile(r"\bIPREM\b|indicador público de renta", re.IGNORECASE)
 
 
@@ -200,7 +200,7 @@ def income_lines(text: str, percentages: dict[str, list[int]]) -> list[str]:
         holder, first, further = SMI_RULE
         lines.append(
             f"Income rule of {holder}% of the SMI for the holder, {first}% for the first family member and {further}% for each "
-            f"further one (the digital nomad visa's rule): holder alone = {holder}% = {euros(per_month * holder / 100)} a month; "
+            f"further one, each added on top of the holder's (the digital nomad visa's rule): holder alone = {holder}% = {euros(per_month * holder / 100)} a month; "
             + "; ".join(f"holder + {n} family member{'s' if n > 1 else ''} = {holder + first + further * (n - 1)}% = "
                         f"{euros(per_month * (holder + first + further * (n - 1)) / 100)} a month" for n in (1, 2, 3))
             + "."

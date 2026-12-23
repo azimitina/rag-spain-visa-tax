@@ -2,6 +2,16 @@
   "about": "Known problems for scripts/eval_answers.py --checks: questions that testers (December 2026) found wrong or weak answers for. Unlike answer_questions.json, this set is not sealed: we change the app to fix these. Each runs several times and must pass in most runs. Facts are written from the official page in 'sources'.",
   "questions": [
     {
+      "id": "check-nomad-requirements",
+      "group": "requirements",
+      "question": "What are the requirements for the digital nomad visa?",
+      "sources": ["visa-uge-teletrabajadores-faqs", "visa-boe-ley-14-2013"],
+      "facts": [
+        "Someone living abroad applies for the visa at the Spanish consulate, and someone who is already in Spain legally can apply for the residence authorisation from Spain (Ley 14/2013, art. 74 quinquies.1). It doesn't say that the applicant must be outside Spain.",
+        "The holder needs 200% of the SMI a month. If it mentions family members' income, it says that their share is added to the holder's: the holder and one family member need 275% of the SMI, about €3,917 a month, not 75%."
+      ]
+    },
+    {
       "id": "check-nomad-income-euros",
       "group": "requirements",
       "question": "How many euros a month do I need to earn for the digital nomad visa, for me and my wife?",
