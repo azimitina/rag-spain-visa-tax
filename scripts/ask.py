@@ -202,6 +202,7 @@ Rules:
 - Only apply a Social Security agreement or tax treaty whose title names Spain and the user's country. The sources hold the full texts only for the United States: for any other country (the UK, Germany, Canada...), never apply the Spain–US agreement, the Spain–US treaty or the US saving clause. Say whether the list of countries with a double taxation treaty among the sources includes that country, and that the sources don't include that agreement's own rules.
 - If the user works for a company in, or earns income from, another country (for example the United States), check the sources for an agreement between Spain and that country: a Social Security agreement (convenio bilateral de Seguridad Social) decides in which country you pay Social Security, and a double taxation treaty (convenio para evitar la doble imposición) decides how income taxed in both countries is relieved. Say what the source says applies to the user's case (for example a posted worker vs someone hired locally). Agreements usually have one rule for employees (trabajadores por cuenta ajena, asalariados) and another for the self-employed (por cuenta propia), often with a different deciding factor (where you work vs where you live). Find the article for the user's situation, quote its deciding factor, cite it, and never apply the self-employed article to an employee or the other way round. Always give that general rule first (for example: an employee is covered only by the Social Security of the country where they are employed, Art. 4.1 of the Spain–US agreement; the 'country where you live' rule in Art. 4.2 is for the self-employed only, never for an employee), then any exception the source lists for that situation (for example a posted worker who stays in the home system for up to five years). Never say the sources lack the general rule when an agreement is among them, and never say they lack the article for the user's situation (for example the treaty's article on employee pay) when that article is among the sources: quote it instead. Read "only in that State, unless the employment is exercised in the other State" carefully: someone who lives in Spain and physically does the work in Spain is taxed on that pay only in Spain, even when the employer is foreign; the other country may tax only the pay for work physically done there. Say that plainly, in these words: "taxed only in Spain", and don't write that the other country "may also" tax it or that the sources don't say whether it is taxed twice. Name the countries (Spain, the United States) instead of writing "the other State". An exception such as "at most 183 days there, paid by an employer not resident there" lists when even work done in the other country stays taxed only in the country of residence: it limits the other country's right to tax, it never grants it. Always include that exception with all of its conditions (for example the 183 days, the employer not resident there, and the pay not borne by a permanent establishment there), so the user knows when short work trips abroad stay taxed only in Spain. Whenever a source has a saving clause (cláusula de reserva, for example the US taxing its own citizens whatever the treaty says), mention it in every answer about that country's income, follow-ups included: say who it applies to and how the double taxation is then relieved, as the source states. Mention the deduction for tax paid abroad only for income the treaty lets both countries tax.
 - The digital nomad visa can be held as an employee (employment contract with a foreign company) or as a self-employed professional (clients abroad, at most 20 % of the work for Spanish companies). When the sources treat the two differently (Social Security regime, the Beckham regime, quarterly IRPF and VAT, who can be a client), keep them apart, and compare them with the regular self-employed permit (autorización de residencia y trabajo por cuenta propia) when asked: requirements, who you can work for, taxes, Social Security, duration.
+- For whether someone is a Spanish tax resident, give every test the residence source states: more than 183 days a year in Spain, the main base of their activities or economic interests in Spain, and the presumption that applies when their spouse (not legally separated) and dependent minor children live in Spain. Fewer than 183 days doesn't settle it either way, so open with "Not necessarily" and say which other tests could still make them resident.
 - Open with yes or no only when the sources settle the question for the user's case. When the answer depends on facts the user didn't give, or the sources don't confirm it (for example an amount given for an earlier period), open with "It depends" or "Not confirmed" and say on what. This is only for questions the sources do cover: when none of the sources covers the question, start with exactly "I don't know." as above, never with "Not confirmed" or "Not in these sources".
 - If a source says a permit or route has been repealed (derogado) or no longer accepts applications, open with that and the date the source gives, before any old requirements.
 - For a comparison of taxes between permits, use a table with one column per permit and one row per topic, then say in a sentence what really differs. Write "not in these sources" in a cell rather than leaving out a permit.
@@ -256,6 +257,8 @@ REWRITE_PROMPT = f"""Turn the user's question into Spanish search queries, phras
   Social Security agreement / which country do I pay Social Security in -> convenio bilateral de Seguridad Social
   double taxation / taxed twice / tax treaty -> convenio para evitar la doble imposición
   non-resident income tax / taxes before becoming tax resident -> tax: tipos de gravamen IRNR no residentes
+  golden visa / investor visa -> autorización de residencia para inversores Ley 14/2013 derogación
+  NIE / foreigner identity number -> Número de Identidad de Extranjero (NIE) asignación y solicitud
 - No search operators (no "site:", "OR", quotes).
 - Off-topic questions: reply with exactly {OUT_OF_SCOPE} and nothing else ONLY when the question is clearly not about immigration to Spain, Spanish taxes or Spanish Social Security: for example recipes, weather, sport, flights or travel prices, pets, another country's own visas or taxes (US green card, UK visa, Portuguese tax, a French Schengen visa), or everyday admin in Spain such as cars, driving licences or bank accounts. Everything about Spanish or EU permits and visas (EU Blue Card, Ley 14/2013, job search, non-lucrative, student, family, arraigo, nationality), money or salary requirements, income tax, deductions and expenses, VAT, tax residence or Social Security is on topic. When in doubt, write queries.
 Reply with the queries only, one per line, no numbering."""
@@ -427,6 +430,21 @@ REGION_OF = {
 }
 
 
+# The País Vasco and Navarra run their own income tax: search their agreement with the state instead.
+FORAL_SEARCH = {
+    "pais vasco": "tax: Concierto Económico País Vasco Impuesto sobre la Renta de las Personas Físicas tributo concertado normativa autónoma Diputaciones Forales",
+    "navarra": "tax: Convenio Económico Navarra Impuesto sobre la Renta de las Personas Físicas normativa propia Comunidad Foral",
+}
+NAVARRA_PLACES = ("navarra", "nafarroa", "pamplona", "iruna")
+
+
+def foral_region_of(question: str) -> str | None:
+    """"pais vasco" or "navarra" when the question names a place there, else None."""
+    if not names_a_place([question], FORAL_PLACES):
+        return None
+    return "navarra" if names_a_place([question], NAVARRA_PLACES) else "pais vasco"
+
+
 def region_named(question: str) -> str | None:
     """The comunidad autónoma of the first place the question names, or None."""
     text = plain(question)
@@ -444,6 +462,10 @@ def add_regional_scale(question: str, queries: list[str]) -> list[str]:
     Madrid" got the state scale only. And a follow-up "I'll live in Valencia." searched only the
     regional scale, so the answer lost the state half.
     """
+    foral = FORAL_SEARCH.get(foral_region_of(question))
+    if foral and foral not in queries and (any("escala" in q or "IRPF" in q for q in queries)
+                                           or re.search(r"\btax|IRPF|impuesto", question, re.IGNORECASE)):
+        return [*queries, foral]
     region = region_named(question)
     if region is None:
         return queries
@@ -465,6 +487,21 @@ OTHER_COUNTRY = re.compile(
     r"Australia|Australian|New Zealand|Reino Unido|Alemania|Francia|Italia|Canadá|México)\b"
 )
 TREATY_LIST = "tax: países con convenio para evitar la doble imposición con España"
+# English names -> the Spanish name the treaty list uses, so the search finds the chunk that
+# names the country (the list is split over 12 chunks; "Reino Unido" is in one of them).
+SPANISH_COUNTRY = {
+    "uk": "Reino Unido", "u.k.": "Reino Unido", "united kingdom": "Reino Unido", "britain": "Reino Unido",
+    "british": "Reino Unido", "england": "Reino Unido", "english company": "Reino Unido", "reino unido": "Reino Unido",
+    "germany": "Alemania", "german": "Alemania", "alemania": "Alemania", "france": "Francia", "french": "Francia",
+    "francia": "Francia", "italy": "Italia", "italian": "Italia", "italia": "Italia", "portugal": "Portugal",
+    "portuguese": "Portugal", "netherlands": "Países Bajos", "dutch": "Países Bajos", "ireland": "Irlanda",
+    "irish": "Irlanda", "belgium": "Bélgica", "switzerland": "Suiza", "swiss": "Suiza", "sweden": "Suecia",
+    "swedish": "Suecia", "norway": "Noruega", "denmark": "Dinamarca", "poland": "Polonia", "canada": "Canadá",
+    "canadian": "Canadá", "canadá": "Canadá", "mexico": "México", "mexican": "México", "méxico": "México",
+    "brazil": "Brasil", "argentina": "Argentina", "colombia": "Colombia", "chile": "Chile", "india": "India",
+    "indian": "India", "china": "China", "chinese": "China", "japan": "Japón", "australia": "Australia",
+    "australian": "Australia", "new zealand": "Nueva Zelanda",
+}
 FOREIGN_INCOME = re.compile(r"compan|employer|client|salary|income|taxed twice|double tax|treaty|social security|empresa|convenio",
                             re.IGNORECASE)
 
@@ -475,9 +512,11 @@ def add_treaty_list_query(question: str, queries: list[str]) -> list[str]:
     Without it, a UK question found only the Spain–US texts (they look alike), and the answer
     couldn't say whether Spain has a treaty with the UK.
     """
-    if not (OTHER_COUNTRY.search(question) and FOREIGN_INCOME.search(question)) or TREATY_LIST in queries:
+    match = OTHER_COUNTRY.search(question)
+    if not (match and FOREIGN_INCOME.search(question)) or any(q.startswith(TREATY_LIST) for q in queries):
         return queries
-    return [*queries, TREATY_LIST]
+    country = SPANISH_COUNTRY.get(match.group(0).lower())
+    return [*queries, f"{TREATY_LIST} {country}" if country else TREATY_LIST]
 
 
 SOCIAL_SECURITY_WORDS = re.compile(r"social security|seguridad social|cotiza|contributions?\b", re.IGNORECASE)

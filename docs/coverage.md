@@ -29,7 +29,7 @@ Each column has matching test questions in `scripts/eval_retrieval.py` (the `REQ
 - **Social Security agreements with countries other than the US:** only the Spain–US sheet is indexed. The Seguridad Social page that lists every bilateral agreement is on seg-social.es, which blocks scripts, so it would have to be hand-saved in `data/manual/`.
 - **Double taxation for countries other than the US:** the treaty list says which countries have a treaty, but only the US has a guide on how its income is taxed and its full treaty text.
 - **MEI rate for employees:** the Régimen General page names the intergenerational equity mechanism (MEI) but gives no rate, so the employee totals in `scripts/rate_totals.py` leave it out and say so.
-- **Income tax in the País Vasco and Navarra:** they collect their own income tax (régimen foral), and none of their pages is indexed. The app adds a note saying so instead of giving the state scale, which doesn't apply there.
+- **Income tax in the País Vasco and Navarra:** they collect their own income tax (régimen foral). Their agreements with the state (Concierto Económico, Ley 12/2002; Convenio Económico, Ley 28/1990) are indexed and say so, but their own IRPF rates are not. The app adds a note instead of giving the state scale, which doesn't apply there.
 - **Tarifa plana amount for 2026:** the law leaves it to the yearly budget law, and the Seguridad Social page still shows the 2023–2025 figure (€80/month).
 
 ## Hand-saved sources

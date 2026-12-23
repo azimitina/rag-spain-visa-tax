@@ -975,7 +975,9 @@ def test_no_regional_scale_without_a_named_place():
 def test_another_country_gets_the_treaty_list_searched():
     from ask import TREATY_LIST, add_treaty_list_query
     question = "I work remotely from Spain as an employee of a UK company. Is my salary taxed twice?"
-    assert add_treaty_list_query(question, ["tax: convenio Reino Unido"]) == ["tax: convenio Reino Unido", TREATY_LIST]
+    # With the Spanish country name, so search finds the part of the list that names it.
+    assert add_treaty_list_query(question, ["tax: convenio Reino Unido"]) == ["tax: convenio Reino Unido", f"{TREATY_LIST} Reino Unido"]
+    assert add_treaty_list_query("My German employer, taxed twice?", ["q"]) == ["q", f"{TREATY_LIST} Alemania"]
     assert add_treaty_list_query("I work for a US company. Taxed twice?", ["q"]) == ["q"]
     assert add_treaty_list_query("Can I answer in English?", ["q"]) == ["q"]
 
@@ -986,3 +988,18 @@ def test_an_employee_asking_about_social_security_gets_the_general_regime():
     assert add_general_regime(question, ["q"]) == ["q", GENERAL_REGIME]
     assert add_general_regime("I'm self-employed. What Social Security do I pay?", ["q"]) == ["q"]
     assert add_general_regime("I'm an employee. What income tax?", ["q"]) == ["q"]
+
+
+def test_a_basque_or_navarra_tax_question_searches_its_own_agreement():
+    from ask import FORAL_SEARCH, add_regional_scale
+    assert add_regional_scale("What income tax will I pay in Bilbao?", [STATE_SCALE]) == [STATE_SCALE, FORAL_SEARCH["pais vasco"]]
+    assert add_regional_scale("Taxes in Pamplona?", ["q"]) == ["q", FORAL_SEARCH["navarra"]]
+    assert add_regional_scale("Visa requirements in Bilbao?", ["requisitos"]) == ["requisitos"]
+
+
+def test_prompts_from_finishing_the_fix_list():
+    from ask import REWRITE_PROMPT, SYSTEM_PROMPT
+    assert 'so open with "Not necessarily"' in SYSTEM_PROMPT
+    assert "spouse (not legally separated) and dependent minor children" in SYSTEM_PROMPT
+    assert "golden visa / investor visa -> autorización de residencia para inversores Ley 14/2013 derogación" in REWRITE_PROMPT
+    assert "NIE / foreigner identity number -> Número de Identidad de Extranjero (NIE)" in REWRITE_PROMPT
