@@ -230,7 +230,7 @@ The API keeps no state: for follow-ups, send earlier turns back as `history`, us
 | `python scripts/eval_answers.py --checks` | The known problems testers found (`data/eval/check_questions.json`): each question 3 times, and a question fails if it passes in fewer than half the runs (`--runs 5` for more). Kept apart from the 56, which stay sealed | Yes (about $1 a run) |
 
 ```bash
-pytest          # 281 tests, about 2 seconds
+pytest          # 290 tests, about 2 seconds
 pytest -v       # one line per test
 ```
 

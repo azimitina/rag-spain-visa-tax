@@ -94,3 +94,10 @@ def test_main_stops_when_nothing_was_downloaded(tmp_path, monkeypatch):
     with pytest.raises(SystemExit) as exit_info:
         split_into_chunks.main()
     assert "No downloaded pages" in str(exit_info.value)
+
+
+def test_the_title_in_sources_json_wins_over_the_saved_header(tmp_path):
+    # The modelo 130 page also covers modelo 131: its clearer title in sources.json applies
+    # to the chunks without downloading the page again.
+    doc = load_document(write_raw_file(tmp_path, name="tax-autonomos-pagos-fraccionados-130"))
+    assert "modelo 131" in doc.metadata["title"]
