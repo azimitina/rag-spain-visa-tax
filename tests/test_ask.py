@@ -1091,3 +1091,128 @@ def test_a_modelo_130_answer_also_gets_the_modelo_131_rule():
 def test_the_prompt_asks_for_what_is_subtracted_from_a_payment():
     from ask import SYSTEM_PROMPT
     assert "instalments already paid in earlier quarters" in SYSTEM_PROMPT
+
+
+# --- the digital nomad requirements answer ----------------------------------------------
+
+def test_a_missing_spanish_half_is_translated_from_the_english_one():
+    llm = ScriptedLLM(["requisitos teletrabajo", "## English\nYou need 200% of the SMI [1].", "Necesitas el 200% del SMI [1]."])
+    result = answer_question("Digital nomad visa?", AnyQueryStore([(make_doc("a#0"), 0.2)]), llm)
+    assert result.answer == "## English\nYou need 200% of the SMI (the Spanish minimum wage) [1].\n\n## Español\nNecesitas el 200% del SMI [1]."
+    assert llm.calls[2][1].content == "You need 200% of the SMI [1]."  # only the English text is sent, not the sources
+
+
+def test_a_complete_answer_is_not_translated_again():
+    from ask import add_missing_spanish
+    answer = "## English\nYes [1].\n\n## Español\nSí [1]."
+    assert add_missing_spanish(answer, FailingLLM()) == answer
+
+
+@pytest.mark.parametrize("raw", ["Yes [1].", "## English\nYes [1].\n\n## Español\n"])
+def test_a_missing_or_empty_spanish_part_gets_one_heading(raw):
+    from ask import add_missing_spanish
+    answer = add_missing_spanish(raw, ScriptedLLM(["## Español\nSí [1]."]))
+    assert answer == "## English\nYes [1].\n\n## Español\nSí [1]."
+
+
+def test_the_english_answer_survives_a_failed_translation():
+    from openai import OpenAIError
+    from ask import add_missing_spanish
+
+    class DownLLM:
+        def invoke(self, messages):
+            raise OpenAIError("down")
+
+    assert add_missing_spanish("## English\nYes [1].", DownLLM()) == "## English\nYes [1]."
+
+
+def nomad_income_results():
+    from rate_totals import GENERAL_SOURCE
+    visa = Document(page_content="el 200% del SMI. Unidades familiares de dos personas: al menos el 75% del SMI.",
+                    metadata={"source_id": "visa-uge-teletrabajadores-faqs", "area": "visa"})
+    smi = Document(page_content="(SMI) 2026", metadata={"source_id": GENERAL_SOURCE, "area": "tax", "added_for": "income"})
+    return [(visa, 0.2), (smi, None)]
+
+
+def test_a_couple_never_seems_to_need_only_75_percent():
+    from ask import add_missing_family_income
+    answer = ("## English\n- Holder: 200% of the SMI [1]\n- Holder + 1 family member = 75% of the SMI [1]\n\n"
+              "## Español\n- Titular: 200 % del SMI [1]\n- Dos personas: 75 % del SMI [1]")
+    english, spanish = add_missing_family_income(answer, nomad_income_results()).split("\n\n## Español\n")
+    assert english.endswith("need 275% of the SMI, €3,917.38 a month [1][2].")
+    assert spanish.endswith("necesitan el 275% del SMI, 3.917,38 € al mes [1][2].")
+
+
+@pytest.mark.parametrize("text", [
+    "A couple needs €3,917 a month: 75% of the SMI is added [1].",
+    "Una pareja necesita 3.917,38 € al mes: se suma el 75 % del SMI [1].",
+    "A couple needs 275% of the SMI (200% + 75%) [1].",
+    "You need 200% of the SMI [1].",  # no family mentioned
+])
+def test_the_couple_total_is_not_repeated(text):
+    from ask import add_missing_family_income
+    assert add_missing_family_income(text, nomad_income_results()) == text
+
+
+def test_another_permits_answer_gets_no_digital_nomad_total():
+    from ask import add_missing_family_income
+    results = nomad_income_results()
+    results[0][0].metadata["source_id"] = "visa-hoja-31-arraigo-familiar"
+    text = "At least 75% of the SMI [1]."
+    assert add_missing_family_income(text, results) == text
+
+
+def test_system_prompt_gives_both_digital_nomad_routes_and_adds_up_family_income():
+    from ask import SYSTEM_PROMPT
+    assert "Never write that they must be outside Spain to apply" in SYSTEM_PROMPT
+    assert "added on top of the holder's 200%" in SYSTEM_PROMPT
+    assert "never write that the applicant needs a year with it" in SYSTEM_PROMPT
+
+
+def nomad_requirement_docs():
+    from ask import NOMAD_REQUIREMENTS
+    return [Document(page_content=f"... {words} ...", metadata={"chunk_id": f"{source_id}#{i}", "source_id": source_id})
+            for i, (source_id, words) in enumerate(NOMAD_REQUIREMENTS)]
+
+
+@pytest.mark.parametrize("question", [
+    "What are the requirements for the digital nomad visa?",
+    "How do I apply for the digital nomad visa?",
+    "Do I qualify for the digital nomad visa?",
+])
+def test_a_nomad_requirements_question_gets_every_requirement_passage(question):
+    from ask import add_nomad_requirements
+    docs = nomad_requirement_docs()
+    found = [(docs[0], 0.2)]  # search already picked this one
+    results = add_nomad_requirements(question, found, type("K", (), {"documents": docs})())
+    assert results == [(docs[0], 0.2), *((doc, None) for doc in docs[1:])]
+
+
+def test_overlapping_requirement_passages_are_added_once():
+    from ask import NOMAD_REQUIREMENTS, add_nomad_requirements
+    faqs, words = NOMAD_REQUIREMENTS[0]
+    first, second = (Document(page_content=words, metadata={"chunk_id": f"{faqs}#{n}", "source_id": faqs}) for n in (6, 7))
+    index = type("K", (), {"documents": [first, second]})()
+    question = "Digital nomad visa requirements?"
+    assert add_nomad_requirements(question, [], index) == [(first, None)]
+    assert add_nomad_requirements(question, [(second, 0.3)], index) == [(second, 0.3)]
+
+
+@pytest.mark.parametrize("question", [
+    "What are the requirements for the non-lucrative visa?",
+    "What taxes do I pay on the digital nomad visa?",
+])
+def test_other_questions_get_no_nomad_requirement_passages(question):
+    from ask import add_nomad_requirements
+    assert add_nomad_requirements(question, [], type("K", (), {"documents": nomad_requirement_docs()})()) == []
+
+
+def test_the_requirement_passages_are_in_the_saved_pages():
+    """If the FAQ or the law is reworded, this says which passage to update. Needs the downloaded pages."""
+    from ask import CHUNKS_FILE, NOMAD_REQUIREMENTS, get_keyword_index
+    if not CHUNKS_FILE.exists():
+        pytest.skip("no data/chunks/chunks.jsonl here (it isn't in git)")
+    documents = get_keyword_index().documents
+    missing = [words for source_id, words in NOMAD_REQUIREMENTS
+               if not any(doc.metadata["source_id"] == source_id and words in doc.page_content for doc in documents)]
+    assert missing == []

@@ -33,8 +33,10 @@ Run it from the project folder (needs OPENAI_API_KEY in .env and the Chroma DB):
 
 Cost: each question sends 10 to 46 chunks (about 4,000 to 13,000 tokens) to the chat model,
 plus 2-3 short calls to rewrite the question: about $0.005 to $0.02 per question with the mini model.
+If the model leaves out the Spanish half, one more short call translates the English one.
 """
 
+import logging
 import os
 import re
 import sys
@@ -50,9 +52,11 @@ from answer_format import partition_languages, split_languages
 from build_vector_store import chunk_heading, load_chunks
 from glossary import explain_spanish_terms
 from keyword_search import KeywordIndex
-from rate_totals import GENERAL_SOURCE, INCOME_ADDED_FOR, calculated_totals
+from rate_totals import GENERAL_SOURCE, INCOME_ADDED_FOR, SMI_MENTION, SMI_RULE, calculated_totals
 from split_into_chunks import source_sections
 from vector_store import BUILD_HELP, CHUNKS_FILE, explain_openai_error, get_vector_store, index_is_empty
+
+logger = logging.getLogger(__name__)
 
 # How many chunks to give the model per question. Measured with eval_answers.py (3 runs each):
 # 20 chunks scored the same as 10 (74% vs 75% correct answers, within run-to-run noise) for
@@ -207,6 +211,8 @@ Rules:
 - For whether someone is a Spanish tax resident, give every test the residence source states: more than 183 days a year in Spain, the main base of their activities or economic interests in Spain, and the presumption that applies when their spouse (not legally separated) and dependent minor children live in Spain. Fewer than 183 days doesn't settle it either way, so open with "Not necessarily" and say which other tests could still make them resident.
 - Open with yes or no only when the sources settle the question for the user's case. When the answer depends on facts the user didn't give, or the sources don't confirm it (for example an amount given for an earlier period), open with "It depends" or "Not confirmed" and say on what. This is only for questions the sources do cover: when none of the sources covers the question, start with exactly "I don't know." as above, never with "Not confirmed" or "Not in these sources".
 - If a source says a permit or route has been repealed (derogado) or no longer accepts applications, open with that and the date the source gives, before any old requirements. In a consolidated BOE text, an article shown as "(Sin contenido)" or "(Derogado)" from a date has been repealed: say it was repealed from that date, not that it is "empty".
+- The digital nomad has two routes, and an answer about its requirements or how to apply gives both: someone living abroad applies for the visa (visado) at the Spanish consulate, and someone who is already in Spain legally (de forma regular) can apply for the residence authorisation (autorización de residencia) from Spain, without that visa. A source saying that the authorisation can't be requested from abroad is only about people who are abroad: it never means that the applicant must be outside Spain. Never write that they must be outside Spain to apply. When the question is about the requirements, also give each of these that the sources state, with its conditions: the degree or professional training, or the years of experience instead; the clean criminal record and the certificates for it; the health insurance and which policies are not accepted; and the Social Security registration, for employees and for the self-employed. Keep two time limits apart: "actividad real y continuada durante al menos un año de la empresa" is about the company, which must itself have been active for at least 1 year, so never write that the applicant needs a year with it; the applicant's own relationship with the company must have lasted at least 3 months.
+- Income for a digital nomad's family: the 75% of the SMI for the first family member and the 25% for each further one are added on top of the holder's 200%. The Spanish pages word it as if a two-person family needed 75% in total; never repeat that wording. Whenever you mention family members' income, give the totals from the matching "holder + N" calculated line (a couple needs 275%, not 75%), in euros a month as well as the percentage, for the holder alone too.
 - For a comparison of taxes between permits, use a table with one column per permit and one row per topic, then say in a sentence what really differs. Write "not in these sources" in a cell rather than leaving out a permit.
 - For a comparison, or a question about switching from one permit to another, use these parts where the sources support them: requirements for the new permit; what changes (work allowed, clients, Social Security, taxes, duration); how to apply for the switch (modificación). A short table is fine for a comparison.
 
@@ -219,6 +225,13 @@ Answer format (exactly these two headings):
 ## Español
 <the same answer in Spanish, with the same citations>"""
 
+
+# Writes the Spanish half when the model left it out (see add_missing_spanish).
+TRANSLATE_PROMPT = """Translate this answer about Spanish visas and taxes into Spanish (Spain).
+- Keep every figure, every citation like [1] and the Markdown (bullets, bold, tables) exactly as they are. Add nothing and leave nothing out.
+- Use the official Spanish terms already in the text, and drop their English explanations in parentheses.
+- Translate "I don't know." as exactly "No lo sé.".
+Reply with the translation only, without a heading."""
 
 # Turns a follow-up into a question that makes sense on its own.
 CONDENSE_PROMPT = """Rewrite the user's latest message as one standalone question in English, using the conversation so far to fill in what "it", "that", "the differences" etc. refer to.
@@ -816,6 +829,42 @@ def add_treaty_country(question: str, results, keyword_index):
     return [*results, *((chunk, None) for chunk in added.values())]
 
 
+NOMAD_QUESTION = re.compile(r"digital nomad|n[oó]mada|telework|teletrabaj|remote work(er)?s? (visa|permit)", re.IGNORECASE)
+REQUIREMENTS_QUESTION = re.compile(
+    r"\brequire|\bqualif|\beligib|\bconditions?\b|\bcriteria\b|\bdocuments?\b|\bpaperwork\b|\brequisitos?\b"
+    r"|what (do|would|will|does|should) (i|we|one|someone) need|how (do|can|would|should) (i|we) (apply|get)\b",
+    re.IGNORECASE)
+# The passages with the digital nomad requirements that search left out: (page, words only that passage has).
+NOMAD_REQUIREMENTS = (
+    ("visa-uge-teletrabajadores-faqs", "Carecer de antecedentes penales en España"),   # criminal record, health insurance
+    ("visa-uge-teletrabajadores-faqs", "para poder afiliar al teletrabajador aquí"),   # Social Security, employees
+    ("visa-uge-teletrabajadores-faqs", "El propio trabajador se deberá dar de"),       # Social Security, self-employed
+    ("visa-boe-ley-14-2013", "Podrán solicitar el visado o la autorización de teletrabajo los profesionales cualificados"),  # degree or 3 years' experience
+)
+
+
+def add_nomad_requirements(question: str, results, keyword_index):
+    """A question about the digital nomad visa's requirements always gets the passages that list them.
+
+    The requirements are spread over a FAQ page and the law, and at most MAX_CHUNKS_PER_PAGE
+    pieces of a page are picked, so answers left out the degree, the criminal record and the
+    health insurance. Like required fields in a form: these are always there, whatever else
+    the search brings.
+    """
+    if not (NOMAD_QUESTION.search(question) and REQUIREMENTS_QUESTION.search(question)):
+        return results
+    documents = getattr(keyword_index, "documents", None) or []
+    have = {doc.metadata["chunk_id"] for doc, _d in results}
+    added = []
+    for source_id, words in NOMAD_REQUIREMENTS:
+        matches = [doc for doc in documents if doc.metadata.get("source_id") == source_id and words in doc.page_content]
+        # Pieces overlap, so two can hold the words: one that is already there is enough.
+        if matches and not any(doc.metadata["chunk_id"] in have for doc in matches):
+            have.add(matches[0].metadata["chunk_id"])
+            added.append((matches[0], None))
+    return [*results, *added]
+
+
 def previous_chunk_id(chunk_id: str) -> str | None:
     """"page#4" -> "page#3", or None for the first chunk or another format."""
     source_id, _, number = chunk_id.rpartition("#")
@@ -899,6 +948,7 @@ def answer_question(question: str, store, llm, history: list[tuple[str, str]] | 
     results = add_income_benchmarks(results, keyword_index)
     results = add_sibling_sections(results, keyword_index)
     results = add_treaty_country(standalone, results, keyword_index)
+    results = add_nomad_requirements(standalone, results, keyword_index)
     foral = lives_in_foral_region(standalone, spanish_queries) and asks_income_tax(standalone, spanish_queries)
     if foral:
         results = [(doc, d) for doc, d in results if not is_common_regime_scale(doc)]
@@ -915,14 +965,35 @@ def answer_question(question: str, store, llm, history: list[tuple[str, str]] | 
     # 3. Generate
     response = llm.invoke([SystemMessage(SYSTEM_PROMPT), HumanMessage(user_message)])
     status = NOT_COVERED_BY_MODEL if model_said_dont_know(response.content) else ANSWERED
-    answer = clean_model_text(response.content)
+    answer = clean_model_text(add_missing_spanish(response.content, llm))
     answer = add_treaty_salary_rule(standalone, answer, results)
-    answer = explain_spanish_terms(add_missing_total(answer, results))
+    answer = add_missing_family_income(add_missing_total(answer, results), results)
+    answer = explain_spanish_terms(answer)
     if status == ANSWERED and region_unknown(spanish_queries) and not named_a_place(standalone, spanish_queries):
         answer = add_city_question(answer)
     if status == ANSWERED and foral:
         answer = add_foral_note(answer)
     return AnswerResult(question, standalone, spanish_queries, results, answer, status, confidence)
+
+
+def add_missing_spanish(answer: str, llm) -> str:
+    """Translate the English half when the model stopped before writing the Spanish one.
+
+    The prompt asks for both, but now and then the answer ends after the English part. Only
+    the English text is sent, not the sources again, so this costs much less than asking
+    the whole question again. Like retrying the one request that failed, not the whole page.
+    If the translation fails too, the English answer is still shown.
+    """
+    english, spanish = split_languages(answer)
+    if spanish or not english:
+        return answer
+    try:
+        reply = llm.invoke([SystemMessage(TRANSLATE_PROMPT), HumanMessage(english)]).content
+    except OpenAIError:
+        logger.exception("Couldn't translate the answer into Spanish")
+        return answer
+    translated = partition_languages(reply)[2].strip() or reply.strip()  # it may add the heading anyway
+    return f"## English\n{english}\n\n## Español\n{translated}" if translated else answer
 
 
 # "[Developer rule applied; ...]": the model sometimes talks about its instructions.
@@ -1044,6 +1115,48 @@ def add_missing_total(answer: str, results) -> str:
     if not mentions_rate(spanish, total):
         spanish = f"{spanish.rstrip()}\n\n{TOTAL_LINE[1].format(total=total.replace('.', ','), cite=cite)}"
     return f"{english}{sep}{spanish}"
+
+
+FAMILY_INCOME_LINE = (
+    "With family on the digital nomad visa, the amounts add up (calculated by the app): the holder and one family member need {percent}% of the SMI, "
+    "{total} a month {cite}.",
+    "Con familia, en el visado de teletrabajo las cantidades se suman (calculado por la app): el titular y un familiar necesitan el {percent}% del SMI, "
+    "{total} al mes {cite}.",
+)
+FAMILY_TOTAL = re.compile(r"holder \+ 1 family member = (\d+)% = €([\d,]+)\.(\d\d) a month")
+# "75% of the SMI", or a longer "75% for the first family member ... of the minimum wage", on one line.
+FAMILY_SHARE = re.compile(rf"(?<![\d.,]){SMI_RULE[1]}\s?%")
+NOMAD_PAGES = "visa-uge-teletrabajadores"  # the rule is only for this permit; other visa pages mention the SMI too
+
+
+def add_missing_family_income(answer: str, results) -> str:
+    """Make sure an answer that gives a digital nomad family's 75% also gives the couple's total.
+
+    The official page says a two-person family needs "at least 75% of the SMI", meaning on top
+    of the holder's 200%. Copied as it is, a couple seems to need less than one person. Each
+    language is checked separately, like the RETA total above.
+    """
+    line = next((line for line in calculated_totals(results) if "the digital nomad visa's rule" in line), "")
+    match = FAMILY_TOTAL.search(line)
+    if not match or not any(doc.metadata.get("source_id", "").startswith(NOMAD_PAGES) for doc, _d in results):
+        return answer
+    percent, whole, cents = match.groups()
+    cite = "".join(re.findall(r"\[\d+\]", line))
+    amounts = (f"€{whole}.{cents}", f"{whole.replace(',', '.')},{cents} €")
+    # "€3,917", "3.917 €", "3917" or "275%": any of them means the total is there.
+    has_total = re.compile(rf"(?<!\d){whole.replace(',', '[.,]?')}(?!\d)|(?<!\d){percent}\s?%")
+
+    def complete(text: str, language: int) -> str:
+        gives_share = any(FAMILY_SHARE.search(row) and SMI_MENTION.search(row) for row in text.splitlines())
+        if not gives_share or has_total.search(text):
+            return text
+        return f"{text.rstrip()}\n\n{FAMILY_INCOME_LINE[language].format(percent=percent, total=amounts[language], cite=cite)}"
+
+    english, sep, spanish = partition_languages(answer)
+    if not sep:
+        return complete(english, 0)
+    fixed = complete(english, 0)
+    return f"{fixed}{'' if fixed == english else chr(10) * 2}{sep}{complete(spanish, 1)}"
 
 
 # Added in code, not left to the prompt: the model often skipped asking for the city.
