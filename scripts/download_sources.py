@@ -227,6 +227,17 @@ def table_grid(table) -> list[list[str]]:
 
 
 def table_to_text(table) -> str:
+    """The table's caption, if it has one, on its own line above its rows (see rows_to_text).
+
+    The caption often says what the figures are for ("Escala aplicable en el ejercicio 2025").
+    """
+    caption = table.find("caption")
+    title = " ".join(caption.get_text().split()) if caption else ""
+    rows = rows_to_text(table)
+    return f"{title}\n{rows}" if title else rows
+
+
+def rows_to_text(table) -> str:
     """One line per row, cells separated by " | ".
 
     A table whose top row has merged cells (a heading over two sub-columns, such as

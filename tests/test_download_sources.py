@@ -216,3 +216,12 @@ def test_certificate_errors_are_not_retried():
 def test_section_headings_are_marked():
     html = "<main><h1>Pagos</h1><h2><span>Modelo</span> 130<br></h2><p>El 20 %.</p><h3></h3><h3>Plazos</h3><p>Abril.</p></main>"
     assert html_to_text(html) == "Pagos\n## Modelo 130\nEl 20 %.\n### Plazos\nAbril."
+
+
+@pytest.mark.parametrize("html", [
+    "<table><thead><tr><th>Base</th><th>Tipo</th></tr></thead><caption>Escala&nbsp;2025</caption><tr><td>0</td><td>8,50%</td></tr></table>",
+    '<table><caption>Escala 2025</caption><tr><th colspan="2">Base</th></tr><tr><td>mínima</td><td>máxima</td></tr><tr><td>0</td><td>1</td></tr></table>',
+])
+def test_a_table_keeps_its_caption(html):
+    # The regional tax scales say which year they are for only in the caption.
+    assert html_to_text(html).splitlines()[0] == "Escala 2025"
