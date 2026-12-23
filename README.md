@@ -4,6 +4,10 @@
 
 Ask a question in English about moving to or living in Spain, and get an answer in **English and Spanish**, built only from official government pages, with a link to the exact page behind each claim.
 
+![Demo of the web app: a question about the Beckham regime is answered in English and Spanish, clicking a citation jumps to the official page behind it, the follow-up "Who can apply for it?" is understood as being about the same regime, and a paella recipe gets "No answer".](docs/demo.gif)
+
+*Real answers from the app, recorded on 23 December 2026. Only the waiting time is cut: an answer usually takes 10 to 30 seconds. Like any answer from the app, they can contain mistakes or leave out conditions, so check the linked page.*
+
 It is built around the questions you actually face when you move to Spain on a visa:
 
 | What you want to know | Example question |
