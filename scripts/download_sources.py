@@ -51,10 +51,12 @@ RETRY_WAITS = (5, 20)  # seconds to wait before the 2nd and 3rd try
 
 
 def worth_retrying(error: requests.RequestException) -> bool:
-    """A hiccup that may pass (timeout, dropped connection, 429, 5xx), not a 404 or 403 that won't."""
+    """A hiccup that may pass (timeout, dropped connection, 429, 5xx), not a 404, 403 or certificate error that won't."""
+    if isinstance(error, requests.exceptions.SSLError):
+        return False  # a certificate problem fails the same way every time: don't wait 25 s for it
     response = getattr(error, "response", None)
     if response is None:
-        return True  # no answer at all: timeout, connection or SSL error
+        return True  # no answer at all: timeout or dropped connection
     return response.status_code == 429 or response.status_code >= 500
 
 
@@ -338,6 +340,8 @@ def main() -> None:
             ok += 1
         except Exception as error:  # keep going even if one page fails
             print(f"  FAILED: {error}")
+            if isinstance(error, requests.exceptions.SSLError):
+                print("  (a certificate error: see 'If something goes wrong' in the README)")
             failed.append(source["id"])
         time.sleep(1)  # one second between requests
 

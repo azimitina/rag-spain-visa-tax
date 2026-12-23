@@ -2,6 +2,7 @@
 Like unit-testing a reducer: fixed input, check the numbers that come out."""
 
 import json
+import pytest
 from pathlib import Path
 
 from ask import ANSWERED, NOT_COVERED_BY_MODEL, NOT_COVERED_OUT_OF_SCOPE, AnswerResult
@@ -177,3 +178,47 @@ def test_correct_by_group():
         grade(question(answerable=False), result(status=NOT_COVERED_OUT_OF_SCOPE), None),
     ]
     assert correct_by_group(graded) == {"taxes": (1, 2)}
+
+
+def test_citation_lists_and_ranges_count():
+    assert citations_ok("## English\nYes [1, 2].\n## Español\nSí.", 2)
+    assert citations_ok("## English\nYes [1-3].\n## Español\nSí.", 3)
+    assert not citations_ok("## English\nYes [1-3].\n## Español\nSí.", 2)  # [3] doesn't exist
+    assert not citations_ok("## English\nYes [1, 99].\n## Español\nSí.", 5)
+    assert not citations_ok("## English\nYes [1-2-3].\n## Español\nSí.", 5)
+    assert citations_ok("## English\nFor 2023 to 2025 [2023-2025] [1].\n## Español\nSí.", 1)  # years aren't citations
+
+
+def test_check_questions_load_and_expect_real_sources():
+    import json
+    from eval_answers import CHECKS_FILE
+    root = CHECKS_FILE.parents[2]
+    ids = {s["id"] for s in json.loads((root / "data" / "sources.json").read_text("utf-8"))}
+    ids |= {p.stem for p in (root / "data" / "manual").glob("*.txt")}
+    questions = load_questions(CHECKS_FILE)
+    assert len({q["id"] for q in questions}) == len(questions)
+    sealed = {q["id"] for q in load_questions()}
+    for q in questions:
+        assert q["id"].startswith("check-") and q["id"] not in sealed
+        assert q["facts"] and set(q["sources"]) <= ids, q["id"]
+
+
+def test_a_check_fails_when_it_passes_in_fewer_than_half_the_runs():
+    from eval_answers import failing_checks
+    assert failing_checks({"a": [True, True, False], "b": [True, False, False], "c": []}) == ["b", "c"]
+
+
+def test_run_checks_exits_1_when_a_check_fails(capsys):
+    from eval_answers import Graded, run_checks
+    questions = [{"id": "check-a"}, {"id": "check-b"}]
+    outcomes = iter([[True, False], [True, False], [True, True]])
+
+    def run(qs):
+        return [Graded(id=q["id"], group="g", answerable=True, status="answered", passed=p, comment="missed a fact")
+                for q, p in zip(qs, next(outcomes))]
+
+    with pytest.raises(SystemExit) as exit_info:
+        run_checks(questions, 3, run)
+    assert exit_info.value.code == 1
+    out = capsys.readouterr().out
+    assert "ok   3/3  check-a" in out and "FAIL 1/3  check-b" in out

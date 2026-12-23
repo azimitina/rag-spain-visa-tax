@@ -33,7 +33,7 @@ Before search, every page is cut into small pieces ("chunks") so the model gets 
 | Page title on every chunk | e.g. "Hoja 14: Autorización inicial … por cuenta propia" | A chunk from the middle of a page still says which visa it is about |
 | Source details on every chunk | page id, title, URL, area | Used for the [1], [2] citations and links in each answer |
 
-The result is about 1,200 chunks (average about 810 characters). Each chunk gets a stable id (`source-id#number`), so rebuilding the database replaces chunks instead of duplicating them.
+The result is about 1,300 chunks (average about 810 characters). Each chunk gets a stable id (`source-id#number`), so rebuilding the database replaces chunks instead of duplicating them.
 
 ## How a question is answered
 
@@ -227,9 +227,10 @@ The API keeps no state: for follow-ups, send earlier turns back as `history`, us
 | `cd frontend && npm test` | Frontend unit tests (vitest) for citation links | No |
 | `python scripts/eval_retrieval.py` | Search quality on the 47 known questions (table above), per topic, and the "I don't know" check | Yes (a few cents) |
 | `python scripts/eval_answers.py` | Answer quality on 56 questions, graded by a judge model, compared with the saved baseline, and checked against a pass bar (exits with an error on FAIL) (`--save-baseline` to replace it, `--only id1,id2` for a quick check, `--top-k 20` and similar to try a search setting) | Yes (under $1 a run) |
+| `python scripts/eval_answers.py --checks` | The known problems testers found (`data/eval/check_questions.json`): each question 3 times, and a question fails if it passes in fewer than half the runs (`--runs 5` for more). Kept apart from the 56, which stay sealed | Yes (about $1 a run) |
 
 ```bash
-pytest          # 231 tests, about 2 seconds
+pytest          # 265 tests, about 2 seconds
 pytest -v       # one line per test
 ```
 

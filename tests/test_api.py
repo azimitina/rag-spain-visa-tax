@@ -252,3 +252,26 @@ def test_group_sources_passes_on_the_download_date():
     doc = make_doc("a#0", "p1")
     doc.metadata["downloaded"] = "2026-11-23"
     assert group_sources([(doc, 0.2)])[0]["downloaded"] == "2026-11-23"
+
+
+def test_a_chunked_body_over_the_limit_is_refused(make_client):
+    client, llm = make_client()
+
+    def chunks():
+        for _ in range(MAX_BODY_BYTES // 100_000 + 2):
+            yield b"x" * 100_000
+
+    response = client.post("/ask", content=chunks(), headers={"Content-Type": "application/json"})
+    assert response.status_code == 413
+    assert llm.calls == []
+
+
+def test_a_small_chunked_body_still_works(make_client):
+    client, _ = make_client(["consulta", ANSWER])
+
+    def chunks():
+        yield b'{"question": '
+        yield b'"What is the Beckham regime?"}'
+
+    response = client.post("/ask", content=chunks(), headers={"Content-Type": "application/json"})
+    assert response.status_code == 200

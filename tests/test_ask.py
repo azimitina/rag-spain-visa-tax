@@ -666,3 +666,108 @@ def test_the_treaty_salary_rule_is_stated_for_a_us_employee():
     ok = "## English\nYour salary is taxed only in Spain [2].\n\n## Español\nSolo en España [2]."
     assert add_treaty_salary_rule(question, ok, results) == ok
     assert add_treaty_salary_rule("What taxes does a freelancer pay?", answer, results) == answer
+
+
+# --- Second round of tester feedback ----------------------------------------------------
+
+def test_self_employed_is_not_an_employee():
+    from ask import EMPLOYEE_WORDS
+    assert not EMPLOYEE_WORDS.search("I'm a self-employed freelancer moving to Barcelona")
+    assert EMPLOYEE_WORDS.search("I'm employed by a US company")
+    assert EMPLOYEE_WORDS.search("an employee with a contrato de trabajo")
+
+
+def test_the_word_us_is_not_the_united_states():
+    from ask import US_EMPLOYEE
+    assert not US_EMPLOYEE.search("My UK employer is moving us to Madrid")
+    for text in ["a US company", "a U.S. employer", "an American client", "the United States"]:
+        assert US_EMPLOYEE.search(text), text
+
+
+def test_a_freelancer_doesnt_get_the_employee_treaty_salary_rule():
+    from ask import TREATY_SOURCE, add_treaty_salary_rule
+    article = Document(page_content="Artículo 16 ... por razón de un empleo ...",
+                       metadata={"chunk_id": f"{TREATY_SOURCE}#40", "source_id": TREATY_SOURCE})
+    answer = "## English\nIRPF applies [1].\n\n## Español\nSe aplica el IRPF [1]."
+    question = "I'm a self-employed freelancer with US clients. Can I use the Beckham law?"
+    assert add_treaty_salary_rule(question, answer, [(article, 0.3)]) == answer
+
+
+def test_the_spanish_treaty_gap_sentence_is_removed_too():
+    from ask import TREATY_SOURCE, add_treaty_salary_rule
+    article = Document(page_content="Artículo 16 ... por razón de un empleo ...",
+                       metadata={"chunk_id": f"{TREATY_SOURCE}#40", "source_id": TREATY_SOURCE})
+    answer = ("## English\nIRPF applies [1].\n\n"
+              "## Español\nSe aplica el IRPF [1]. Las fuentes no indican la regla del convenio para tu salario.")
+    _english, spanish = add_treaty_salary_rule("As an employee of a US company, what taxes?", answer, [(article, 0.3)]).split("## Español")
+    assert "no indican" not in spanish
+    assert "tributa solo en España [1]" in spanish
+
+
+def test_a_decimal_point_doesnt_end_the_city_sentence():
+    from ask import remove_own_city_question
+    text = "The state scale starts at 9.5% and if you tell me which city you'll live in, I can add the regional scale."
+    assert remove_own_city_question(text) == ""
+    kept = "The state scale starts at 9.5% [1]. If you tell me your city, I'll add its scale."
+    assert remove_own_city_question(kept) == "The state scale starts at 9.5% [1]."
+
+
+@pytest.mark.parametrize("question", [
+    "What income tax rates would I pay as an employee living in Bilbao, País Vasco?",
+    "I'm moving to Pamplona as an employee. What income tax rates will I pay?",
+    "I'm a freelancer moving to Barcelona. What taxes do I pay?",
+    "My UK employer is moving us to Madrid on the digital nomad visa. What taxes do I pay on my salary?",
+])
+def test_no_city_question_when_the_user_named_a_place(question):
+    from ask import named_a_place
+    state = "tax: escala general estatal del IRPF tipos por tramos de base liquidable"
+    assert named_a_place(question, [state])
+
+
+def test_city_question_still_asked_when_no_place_was_named():
+    from ask import named_a_place
+    state = "tax: escala general estatal del IRPF tipos por tramos de base liquidable"
+    assert not named_a_place("What income tax do I pay on the digital nomad visa?", [state])
+    assert not named_a_place("I bank with Santander. What taxes do I pay?", [state])
+
+
+def test_pages_that_share_a_url_are_listed_separately():
+    from ask import group_sources
+    url = "https://www.seg-social.es/wps/portal/wss/internet/Trabajadores/CotizacionRecaudacionTrabajadores/36537"
+    reta = Document(page_content="RETA", metadata={"chunk_id": "reta#0", "source_id": "reta", "title": "RETA", "url": url})
+    general = Document(page_content="RG", metadata={"chunk_id": "rg#0", "source_id": "rg", "title": "Régimen General", "url": url})
+    pages = group_sources([(reta, 0.2), (general, 0.3)])
+    assert [(p["title"], p["numbers"]) for p in pages] == [("RETA", [1]), ("Régimen General", [2])]
+
+
+def test_the_reta_total_is_found_without_its_trailing_zero_and_cited():
+    from ask import add_missing_total
+    from rate_totals import RETA_SOURCE
+    results = [(make_doc(f"{RETA_SOURCE}#0", RETA_SOURCE), 0.2)]
+    answer = "## English\nRETA rates: 28.3% + 1.3% ... [1]\n\n## Español\nTipos del RETA: 28,3 % ... [1]"
+    english, spanish = add_missing_total(answer, results).split("## Español")
+    assert "Total RETA contribution rate (calculated by the app): 31.50% of the contribution base [1]." in english
+    assert "31,50 % de la base de cotización [1]." in spanish or "31,50% de la base de cotización [1]." in spanish
+
+
+def test_the_spanish_total_is_added_even_when_english_has_it():
+    from ask import add_missing_total
+    from rate_totals import RETA_SOURCE
+    results = [(make_doc(f"{RETA_SOURCE}#0", RETA_SOURCE), 0.2)]
+    answer = "## English\nRETA: 28.30% ... total 31.50% [1].\n\n## Español\nRETA: 28,30 % [1]."
+    english, spanish = add_missing_total(answer, results).split("## Español")
+    assert "calculated by the app" not in english
+    assert "calculado por la app" in spanish
+
+
+def test_retrieve_searches_a_fallback_query_once():
+    calls = []
+
+    class CountingStore:
+        def similarity_search_with_score(self, query, k, **kwargs):
+            calls.append(query)
+            return [(make_doc("a#0", "a"), 0.2)]
+
+    question = "What is the tarifa plana?"
+    retrieve(question, [question], CountingStore())
+    assert calls == [question]

@@ -287,11 +287,13 @@ def group_sources(results) -> list[dict]:
     similarity is the page's best score, or None if only the keyword search found it.
     downloaded is the date the page's text was saved (YYYY-MM-DD), so readers can see how current it is.
     """
-    pages: dict[str, dict] = {}  # url -> page; dicts keep insertion order
+    # Keyed by source_id, not url: the RETA and Régimen General pages share one seg-social.es URL,
+    # and grouping by url showed the employee rates under the RETA title.
+    pages: dict[str, dict] = {}  # source_id -> page; dicts keep insertion order
     for number, (doc, distance) in enumerate(results, start=1):
         meta = doc.metadata
         page = pages.setdefault(
-            meta["url"], {"title": meta["title"], "url": meta["url"], "numbers": [], "similarity": None,
+            meta.get("source_id") or meta["url"], {"title": meta["title"], "url": meta["url"], "numbers": [], "similarity": None,
                           "downloaded": meta.get("downloaded") or None}
         )
         page["numbers"].append(number)
@@ -342,7 +344,8 @@ def expand_tax_profiles(queries: list[str]) -> list[str]:
 
 
 BECKHAM_SCALE = "tax: escalas régimen especial trabajadores desplazados 24% hasta 600.000 euros y 47%"
-EMPLOYEE_WORDS = re.compile(r"\b(employee|employed|employer|employment|salary|wage|job|contrato de trabajo|cuenta ajena)\b", re.IGNORECASE)
+# "(?<![-\w])" keeps "self-employed" out: a hyphen counts as a word boundary, so "\bemployed\b" matched inside it.
+EMPLOYEE_WORDS = re.compile(r"(?<![-\w])(employee|employed|employer|employment|salary|wage|job|contrato de trabajo|cuenta ajena)\b", re.IGNORECASE)
 
 
 def add_beckham_scale(question: str, queries: list[str]) -> list[str]:
@@ -489,8 +492,9 @@ def retrieve(question: str, spanish_queries: list[str], store, keyword_index=Non
 
     tax_queries = [q for q in spanish_queries if is_tax_query(q)]
     reserved: list[str] = []              # chunk_ids: the #1 result of each Spanish query
-    for query in [question, *spanish_queries]:
-        is_spanish = query is not question
+    queries = [question, *(q for q in spanish_queries if q != question)]  # a fallback to the question isn't searched twice
+    for index, query in enumerate(queries):
+        is_spanish = index > 0
         tax_only = is_tax_query(query)
         if tax_only:
             query = query[len(TAX_PREFIX):].strip()
@@ -642,7 +646,7 @@ def answer_question(question: str, store, llm, history: list[tuple[str, str]] | 
     answer = clean_model_text(response.content)
     answer = add_treaty_salary_rule(standalone, answer, results)
     answer = explain_spanish_terms(add_missing_total(answer, results))
-    if status == ANSWERED and region_unknown(spanish_queries):
+    if status == ANSWERED and region_unknown(spanish_queries) and not named_a_place(standalone, spanish_queries):
         answer = add_city_question(answer)
     return AnswerResult(question, standalone, spanish_queries, results, answer, status, confidence)
 
@@ -666,10 +670,18 @@ TREATY_SALARY_LINE = (
     "Incluso el trabajo hecho físicamente en Estados Unidos tributa solo en España si estás allí 183 días o menos en cualquier periodo de 12 meses, "
     "tu empleador no es residente en Estados Unidos y la remuneración no la soporta un establecimiento permanente allí {cite183}.",
 )
-US_EMPLOYEE = re.compile(r"\b(US|U\.S\.|American|United States)\b", re.IGNORECASE)
+# "US" only in capitals: with IGNORECASE, "moving us to Madrid" counted as the United States.
+US_EMPLOYEE = re.compile(r"\b(US|USA|[Aa]merican|[Uu]nited [Ss]tates)\b|\bU\.S\.")
 # A sentence claiming the sources lack the treaty's rule for the salary.
 TREATY_GAP = re.compile(
     r"[^.\n]*\b(do not|don['’]t|does not|doesn['’]t|not)\b[^.\n]*\b(give|cover|spell|include|state|say)[^.\n]*\b(treaty|article|salary)\b[^.\n]*\.?[ \t]*",
+    re.IGNORECASE,
+)
+
+
+# The same claim in the Spanish part ("Las fuentes no indican la regla del convenio para tu salario.").
+TREATY_GAP_ES = re.compile(
+    r"[^.\n]*\bno\b[^.\n]*\b(indican|recogen|detallan|incluyen|dicen|precisan|especifican|cubren|aclaran)\b[^.\n]*\b(convenio|artículo|sueldo|salario)\b[^.\n]*\.?[ \t]*",
     re.IGNORECASE,
 )
 
@@ -697,13 +709,26 @@ def add_treaty_salary_rule(question: str, answer: str, results) -> str:
     english = f"{english}\n\n{TREATY_SALARY_LINE[0].format(cite=cite, cite183=cite183)}\n\n"
     if not sep:
         return english.rstrip()
-    return f"{english}{sep}{spanish.rstrip()}\n\n{TREATY_SALARY_LINE[1].format(cite=cite, cite183=cite183)}"
+    spanish = TREATY_GAP_ES.sub("", spanish).rstrip()
+    return f"{english}{sep}{spanish}\n\n{TREATY_SALARY_LINE[1].format(cite=cite, cite183=cite183)}"
 
 
 TOTAL_LINE = (
-    "Total RETA contribution rate (calculated by the app): {total} of the contribution base.",
-    "Tipo total de cotización al RETA (calculado por la app): {total} de la base de cotización.",
+    "Total RETA contribution rate (calculated by the app): {total} of the contribution base {cite}.",
+    "Tipo total de cotización al RETA (calculado por la app): {total} de la base de cotización {cite}.",
 )
+
+
+def rate_forms(rate: str) -> list[str]:
+    """The ways a rate can be written: "28.30%" -> 28.30%, 28,30%, 28.3%, 28,3%."""
+    number = rate.rstrip("%")
+    short = number.rstrip("0").rstrip(".") if "." in number else number
+    forms = {number, short}
+    return [f"{form}{sep}%" for form in forms for sep in ("", " ")] + [f"{form.replace('.', ',')}{sep}%" for form in forms for sep in ("", " ")]
+
+
+def mentions_rate(text: str, rate: str) -> bool:
+    return any(re.search(rf"(?<![\d.,]){re.escape(form)}", text) for form in rate_forms(rate))
 
 
 def add_missing_total(answer: str, results) -> str:
@@ -711,29 +736,29 @@ def add_missing_total(answer: str, results) -> str:
 
     The prompt asks the model to copy it, and it does about half the time; the other half
     it lists the five rates without the total. Like a required prop with a default: if the
-    template didn't render it, we add it.
+    template didn't render it, we add it. English and Spanish are checked separately, because
+    the model sometimes gives the total in one language only.
     """
     totals = [line for line in calculated_totals(results) if "total contribution rate" in line]
     match = re.search(r"= (\d+\.\d+%)", totals[0]) if totals else None
     if not match:
         return answer
     total = match.group(1)
+    cite = "".join(re.findall(r"\[\d+\]", totals[0].split("=")[-1]))
     english, sep, spanish = partition_languages(answer)
-    if total in english or total.replace(".", ",") in english:
-        return answer
     # Only for an answer that gives the RETA rates: the RETA page is often found by keyword
     # search for employee questions too, and a self-employed total doesn't belong there.
     # The biggest component (contingencias comunes, 28.30%) is RETA's own: small ones like
     # 0.10% are shared with the employee scheme, so they would match an employee answer.
     biggest = max(re.findall(r"\d+\.\d+%", totals[0].split("=")[0]), key=lambda rate: float(rate[:-1]))
-    if "RETA" not in english or not (biggest in english or biggest.replace(".", ",") in english):
+    if "RETA" not in english or not mentions_rate(english, biggest):
         return answer
-    english = f"{english.rstrip()}\n\n{TOTAL_LINE[0].format(total=total)}\n\n"
+    if not mentions_rate(english, total):
+        english = f"{english.rstrip()}\n\n{TOTAL_LINE[0].format(total=total, cite=cite)}\n\n"
     if not sep:
         return english.rstrip()
-    spanish_total = total.replace(".", ",")
-    if spanish_total not in spanish and total not in spanish:
-        spanish = f"{spanish.rstrip()}\n\n{TOTAL_LINE[1].format(total=spanish_total)}"
+    if not mentions_rate(spanish, total):
+        spanish = f"{spanish.rstrip()}\n\n{TOTAL_LINE[1].format(total=total.replace('.', ','), cite=cite)}"
     return f"{english}{sep}{spanish}"
 
 
@@ -767,6 +792,31 @@ def names_a_region(query: str) -> bool:
     return any(re.search(rf"\b{re.escape(region)}\b", plain(query)) for region in REGIONS)
 
 
+# País Vasco and Navarra collect their own income tax (régimen foral), so the state + regional
+# scales don't apply there and asking for the city makes no sense. Places, lowercase without accents.
+FORAL_PLACES = (
+    "pais vasco", "euskadi", "basque", "bilbao", "bilbo", "san sebastian", "donostia", "vitoria", "gasteiz",
+    "vizcaya", "bizkaia", "guipuzcoa", "gipuzkoa", "alava", "araba", "navarra", "nafarroa", "pamplona", "iruna",
+)
+# Big cities, so a question that names one isn't asked "which city?" (the region's names are in REGIONS).
+CITIES = (
+    "barcelona", "girona", "tarragona", "lleida", "sevilla", "seville", "malaga", "granada", "cordoba", "cadiz",
+    "alicante", "castellon", "zaragoza", "palma", "mallorca", "ibiza", "tenerife", "las palmas", "gran canaria",
+    "oviedo", "gijon", "valladolid", "salamanca", "leon", "toledo", "badajoz", "caceres",
+    "a coruna", "la coruna", "vigo", "santiago de compostela", "logrono",
+)
+
+
+def names_a_place(texts: list[str], places) -> bool:
+    return any(re.search(rf"\b{re.escape(place)}\b", plain(text)) for text in texts for place in places)
+
+
+def named_a_place(question: str, spanish_queries: list[str]) -> bool:
+    """Did the user (or the rewrite) name a region or city? Then don't ask which city."""
+    texts = [question, *spanish_queries]
+    return names_a_place(texts, FORAL_PLACES) or names_a_place(texts, CITIES) or names_a_place(texts, REGIONS)
+
+
 def region_unknown(spanish_queries: list[str]) -> bool:
     """Searched the state income tax scale, but no real region's scale (the user named no city)."""
     state = any("escala general estatal" in q for q in spanish_queries)
@@ -781,7 +831,7 @@ def region_unknown(spanish_queries: list[str]) -> bool:
 # you live in sets the regional scale [2]." is content and must be kept.
 _ASK = r"(tell me|let me know|if you (tell|share|let me know)|dime|indícame|si me (dices|indicas)|dígame)"
 _PLACE = r"(city|region|comunidad|ciudad|región|where you('ll| will)? live|dónde (vas a )?vivir?)"
-_SENTENCE = r"[^.!?\n]*"
+_SENTENCE = r"(?:[^.!?\n]|\.(?=\d))*"  # a dot between digits (9.5%) doesn't end a sentence
 OWN_CITY_QUESTION = re.compile(
     rf"({_SENTENCE}\b{_ASK}\b{_SENTENCE}\b{_PLACE}{_SENTENCE}[.!?]?"
     rf"|¿?{_SENTENCE}\b(which|what|en qué|qué) (city|region|ciudad|región|comunidad){_SENTENCE}\?)[ \t]*",

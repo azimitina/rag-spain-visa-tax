@@ -17,6 +17,7 @@ describe('parseCitationList', () => {
     expect(parseCitationList('2023-2025')).toBeNull()
     expect(parseCitationList('2024')).toBeNull()
     expect(parseCitationList('3-1')).toBeNull()
+    expect(parseCitationList('1-2-3')).toBeNull()
   })
 })
 

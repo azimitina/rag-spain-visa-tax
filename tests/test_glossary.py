@@ -66,3 +66,21 @@ def test_a_term_after_a_url_is_still_explained():
     from glossary import explain_terms
     text = "See https://sede.agenciatributaria.gob.es/IRPF.html. IRPF is due in June."
     assert explain_terms(text) == "See https://sede.agenciatributaria.gob.es/IRPF.html. IRPF (personal income tax) is due in June."
+
+
+def test_a_possessive_keeps_its_s_before_the_explanation():
+    assert explain_terms("RETA's contribution base is 950 euros.") == (
+        "RETA's (the Social Security scheme for the self-employed) contribution base is 950 euros.")
+
+
+def test_a_rate_in_parentheses_is_not_an_explanation():
+    assert "the Social Security scheme for the self-employed" in explain_terms("Your total RETA (31.50%) applies.")
+
+
+def test_regimen_general_of_immigration_is_not_called_social_security():
+    assert explain_terms("You can switch under the régimen general de extranjería.") == (
+        "You can switch under the régimen general de extranjería.")
+    assert explain_terms("You move to the régimen general once you have a contract.") == (
+        "You move to the régimen general once you have a contract.")
+    assert "(the general Social Security scheme for employees)" in explain_terms(
+        "Under the Régimen General you pay Social Security at 4.70%.")

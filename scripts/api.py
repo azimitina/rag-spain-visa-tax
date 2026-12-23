@@ -180,13 +180,56 @@ app.add_middleware(
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=get_allowed_hosts())
 
 
-@app.middleware("http")
-async def limit_body_size(request: Request, call_next):
-    """Refuse an oversized request from its Content-Length header, before reading it."""
-    length = request.headers.get("content-length", "")
-    if length.isdigit() and int(length) > MAX_BODY_BYTES:
-        return JSONResponse(status_code=413, content={"detail": "The request is too large."})
-    return await call_next(request)
+class LimitBodySize:
+    """Refuse a request body over MAX_BODY_BYTES with a 413.
+
+    Content-Length is checked first, so most big bodies are refused before reading. A body sent
+    in chunks (Transfer-Encoding: chunked) has no Content-Length, so its bytes are counted as
+    they arrive, and reading stops as soon as the limit is passed. Like a fetch wrapper that
+    aborts a download over a size limit instead of trusting the size it was told.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        length = dict(scope.get("headers") or []).get(b"content-length", b"").decode()
+        if length.isdigit() and int(length) > MAX_BODY_BYTES:
+            return await self.too_large(scope, send)
+        if length.isdigit():
+            return await self.app(scope, receive, send)  # the server stops at Content-Length
+        # No Content-Length: read the body here (at most MAX_BODY_BYTES), then hand it on.
+        chunks, size, more = [], 0, True
+        while more:
+            message = await receive()
+            if message["type"] != "http.request":
+                return  # the client went away
+            chunks.append(message.get("body", b""))
+            size += len(chunks[-1])
+            if size > MAX_BODY_BYTES:
+                return await self.too_large(scope, send)
+            more = message.get("more_body", False)
+        body = b"".join(chunks)
+        sent = False
+
+        async def replay():
+            nonlocal sent
+            if not sent:
+                sent = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            return await receive()
+
+        await self.app(scope, replay, send)
+
+    @staticmethod
+    async def too_large(scope, send):
+        response = JSONResponse(status_code=413, content={"detail": "The request is too large."})
+        await response(scope, None, send)
+
+
+app.add_middleware(LimitBodySize)
 
 
 @app.exception_handler(RequestValidationError)

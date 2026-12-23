@@ -48,6 +48,12 @@ Run it from the project folder (needs OPENAI_API_KEY in .env and the Chroma DB):
     python scripts/eval_answers.py --save-baseline  # run all and make this the new baseline
     python scripts/eval_answers.py --only beckham-rates,tarifa-plana   # a few questions, quick check
     python scripts/eval_answers.py --top-k 20 --neighbours 0           # try search settings without editing ask.py
+Known problems: data/eval/check_questions.json holds the questions testers found wrong
+answers for. They are kept apart from the sealed set above, because we change the app to
+fix them. Each is run several times, since answers vary, and fails if it passes in fewer
+than half of the runs:
+    python scripts/eval_answers.py --checks            # each check question 3 times
+    python scripts/eval_answers.py --checks --runs 5 --only check-bilbao-rates
 Cost: under $1 per full run with the mini models (one real answer, about the price of
 asking the app, plus one judge call that reads the same sources, per question). Answers vary a little between runs, so a change of a few
 points on one run is noise; compare several runs before trusting a small gain.
@@ -76,6 +82,7 @@ from vector_store import BUILD_HELP, explain_openai_error, get_vector_store, ind
 EVAL_DIR = Path(__file__).resolve().parent.parent / "data" / "eval"
 QUESTIONS_FILE = EVAL_DIR / "answer_questions.json"
 BASELINE_FILE = EVAL_DIR / "answer_baseline.json"
+CHECKS_FILE = EVAL_DIR / "check_questions.json"   # known problems found by testers, see --checks
 LAST_RUN_FILE = EVAL_DIR / "answer_last_run.json"  # gitignored: the full answers of the latest run
 
 # The judge is the same cheap model as the app by default, but asked to think before it
@@ -149,10 +156,29 @@ def load_questions(path: Path = QUESTIONS_FILE) -> list[dict]:
 split_answer = split_languages  # the English and the Spanish part, without headings
 
 
+# "[1]", "[1, 2]", "[1-3]" and mixes like "[1, 3-4]": the same forms frontend/src/citations.ts links.
+MAX_CITATION = 99  # as in citations.ts
+CITATION = re.compile(r"\[(\d+(?:\s*[-–,]\s*\d+)*)\](?!\()")
+
+
+def cited_numbers(text: str) -> list[int] | None:
+    """Every citation number in text; None if a range is malformed ("[3-1]", "[1-2-3]")."""
+    numbers = []
+    for match in CITATION.finditer(text):
+        if any(int(n) > MAX_CITATION for n in re.findall(r"\d+", match.group(1))):
+            continue  # "[2023-2025]" is a period of years, not citations
+        for part in match.group(1).split(","):
+            ends = [int(n) for n in re.split(r"[-–]", part)]
+            if len(ends) > 2 or ends[-1] < ends[0]:
+                return None
+            numbers += range(ends[0], ends[-1] + 1)
+    return numbers
+
+
 def citations_ok(answer: str, n_sources: int) -> bool:
-    """At least one [n] in the English part, and every [n] points at a source that exists."""
+    """At least one citation in the English part, and every number points at a source that exists."""
     english, _ = split_answer(answer)
-    numbers = [int(n) for n in re.findall(r"\[(\d+)\]", english)]
+    numbers = cited_numbers(english)
     return bool(numbers) and all(1 <= n <= n_sources for n in numbers)
 
 
@@ -319,6 +345,33 @@ def history_of(question: dict) -> list[tuple[str, str]]:
     return [(turn["question"], turn["answer"]) for turn in question.get("history", [])]
 
 
+def failing_checks(runs: dict[str, list[bool]]) -> list[str]:
+    """Check questions that passed in fewer than half of their runs ("2 of 3" passes, "1 of 3" fails)."""
+    return [qid for qid, passes in runs.items() if sum(passes) * 2 < len(passes) or not passes]
+
+
+def run_checks(questions: list[dict], runs: int, run) -> None:
+    """Run each check question `runs` times, print how often it passed, and exit 1 if any fails."""
+    results: dict[str, list[bool]] = {q["id"]: [] for q in questions}
+    comments: dict[str, list[str]] = {q["id"]: [] for q in questions}
+    for _ in range(runs):
+        for g in run(questions):
+            results[g.id].append(g.passed)
+            if not g.passed:
+                comments[g.id].append(g.comment)
+    print(f"\nCheck questions ({runs} runs each):")
+    for qid, passes in results.items():
+        mark = "ok  " if qid not in failing_checks({qid: passes}) else "FAIL"
+        print(f"  {mark} {sum(passes)}/{len(passes)}  {qid}")
+        for comment in comments[qid][:1]:
+            print(f"         {comment}")
+    failed = failing_checks(results)
+    if failed:
+        print(f"\nFAIL: {len(failed)} of {len(results)} check questions: {', '.join(failed)}")
+        sys.exit(1)
+    print("\nPASS: every check question passed in most runs")
+
+
 def run_one(question: dict, store, llm, judge, keyword_index) -> Graded:
     result = answer_question(question["question"], store, llm, history_of(question), keyword_index)
     judgement = None
@@ -331,6 +384,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Grade the app's answers with an LLM judge.")
     parser.add_argument("--save-baseline", action="store_true", help="save this run as the new baseline")
     parser.add_argument("--only", help="comma-separated question ids, for a quick check")
+    parser.add_argument("--checks", action="store_true", help="run the known-problem questions (check_questions.json) instead")
+    parser.add_argument("--runs", type=int, default=3, help="with --checks: runs per question (default 3)")
     parser.add_argument("--workers", type=int, default=4, help="questions answered at the same time")
     # Try a search setting without editing ask.py, like a feature flag for one test run.
     parser.add_argument("--top-k", type=int, help=f"chunks given to the model (ask.py: {ask.TOP_K})")
@@ -347,7 +402,9 @@ def main() -> None:
             setattr(ask, name, getattr(args, flag))  # retrieve() reads these at call time
             print(f"Trying {name} = {getattr(args, flag)}")
 
-    questions = load_questions()
+    if args.checks and args.save_baseline:
+        sys.exit("--save-baseline is for the main set: leave out --checks.")
+    questions = load_questions(CHECKS_FILE if args.checks else QUESTIONS_FILE)
     if args.only:
         wanted = set(args.only.split(","))
         questions = [q for q in questions if q["id"] in wanted]
@@ -363,9 +420,15 @@ def main() -> None:
         judge = ChatOpenAI(model=judge_model, reasoning_effort=JUDGE_REASONING_EFFORT, timeout=ask.OPENAI_TIMEOUT, max_retries=2).with_structured_output(Judgement)
         keyword_index = get_keyword_index()
         print(f"Answering {len(questions)} questions with {llm.model_name}, judged by {judge_model}...")
-        # Several questions at once, like Promise.all with a concurrency limit.
-        with ThreadPoolExecutor(max_workers=args.workers) as pool:
-            graded = list(pool.map(lambda q: run_one(q, store, llm, judge, keyword_index), questions))
+        def run(qs: list[dict]) -> list[Graded]:
+            # Several questions at once, like Promise.all with a concurrency limit.
+            with ThreadPoolExecutor(max_workers=args.workers) as pool:
+                return list(pool.map(lambda q: run_one(q, store, llm, judge, keyword_index), qs))
+
+        if args.checks:
+            run_checks(questions, args.runs, run)
+            return
+        graded = run(questions)
     except OpenAIError as error:
         sys.exit(explain_openai_error(error))
 
