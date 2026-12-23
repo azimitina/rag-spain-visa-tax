@@ -154,30 +154,42 @@ PERCENT_OF = re.compile(
 )
 
 
-def benchmark_percentages(texts: list[str]) -> dict[str, list[int]]:
-    """{"SMI": [200, 75, 25], "IPREM": [400, 100]}: the percentages the visa pages ask for, in order."""
-    found: dict[str, list[int]] = {"SMI": [], "IPREM": []}
+# The rules the visa pages use, so the totals are there even when the chunk that states a
+# percentage wasn't retrieved (a run that only found "75%" and "25%" told a couple that €1,068
+# was enough). Digital nomad visa: 200% of the SMI for the holder, 75% for the first family
+# member, 25% for each further one. Non-lucrative: 400% of the IPREM, 100% per family member.
+SMI_RULE = (200, 75, 25)
+IPREM_RULE = (400, 100)
+
+
+SMI_MENTION = re.compile(r"\bSMI\b|salario m[ií]nimo", re.IGNORECASE)
+IPREM_MENTION = re.compile(r"\bIPREM\b|indicador público de renta", re.IGNORECASE)
+
+
+def benchmark_percentages(texts: list[str]) -> dict[str, list[int]] | None:
+    """Which benchmarks the retrieved visa pages use, with any other percentage they ask for ("150% del IPREM").
+
+    A key is missing when no page mentions that benchmark, so a digital nomad question
+    doesn't get the IPREM lines.
+    """
+    found: dict[str, list[int]] = {}
+    if any(SMI_MENTION.search(t) for t in texts):
+        found["SMI"] = []
+    if any(IPREM_MENTION.search(t) for t in texts):
+        found["IPREM"] = []
     for text in texts:
         for number, name in PERCENT_OF.findall(text):
             key = "IPREM" if name.upper() == "IPREM" else "SMI"
-            if int(number) not in found[key]:
+            if int(number) not in found.setdefault(key, []):
                 found[key].append(int(number))
     return found
 
 
-def holder_first(percentages: list[int]) -> tuple[int | None, list[int]]:
-    """The holder's percentage is the biggest one; the family members' follow in page order."""
-    if not percentages:
-        return None, []
-    main = max(percentages)
-    return main, [p for p in percentages if p != main]
-
-
 def income_lines(text: str, percentages: dict[str, list[int]]) -> list[str]:
-    """The SMI and IPREM in euros, and the percentages the retrieved visa pages ask for."""
+    """The SMI and IPREM in euros, the two visa rules worked out for families, and any other percentage found."""
     lines = []
     smi, iprem = SMI_LINE.search(text), IPREM_LINE.search(text)
-    if smi:
+    if smi and "SMI" in percentages:
         year, monthly14, yearly = smi.group(1), to_decimal(smi.group(2)), to_decimal(smi.group(3))
         per_month = yearly / 12
         lines.append(
@@ -185,31 +197,31 @@ def income_lines(text: str, percentages: dict[str, list[int]]) -> list[str]:
             f"{euros(monthly14)}; spread over 12 months that is {euros(per_month)} a month, the amount monthly income "
             f"requirements are worked out on."
         )
+        holder, first, further = SMI_RULE
+        lines.append(
+            f"Income rule of {holder}% of the SMI for the holder, {first}% for the first family member and {further}% for each "
+            f"further one (the digital nomad visa's rule): holder alone = {holder}% = {euros(per_month * holder / 100)} a month; "
+            + "; ".join(f"holder + {n} family member{'s' if n > 1 else ''} = {holder + first + further * (n - 1)}% = "
+                        f"{euros(per_month * (holder + first + further * (n - 1)) / 100)} a month" for n in (1, 2, 3))
+            + "."
+        )
         for percent in percentages["SMI"]:
-            lines.append(f"{percent}% of the SMI = {euros(per_month * percent / 100)} a month ({euros(yearly * percent / 100)} a year).")
-        main, family = holder_first(percentages["SMI"])
-        if family:
-            # Digital nomad visa: the holder's %, the first family member's %, then each further one's %.
-            first, further = family[0], (family[1] if len(family) > 1 else None)
-            steps = [("holder + 1 family member", main + first)]
-            if further:
-                steps += [(f"holder + {n} family members", main + first + further * (n - 1)) for n in (2, 3)]
-            for label, total in steps:
-                lines.append(f"If the page asks {main}% for the holder, {first}% for the first family member"
-                             + (f" and {further}% for each further one" if further else "")
-                             + f": {label} = {total}% of the SMI = {euros(per_month * total / 100)} a month.")
-    if iprem:
+            if percent not in SMI_RULE:
+                lines.append(f"{percent}% of the SMI = {euros(per_month * percent / 100)} a month.")
+    if iprem and "IPREM" in percentages:
         year, monthly = iprem.group(1), to_decimal(iprem.group(2))
         lines.append(f"IPREM {year}: {euros(monthly)} a month ({euros(monthly * 12)} a year).")
+        holder, each = IPREM_RULE
+        lines.append(
+            f"Income rule of {holder}% of the IPREM for the holder and {each}% for each family member (the non-lucrative "
+            f"permit's rule): holder alone = {holder}% = {euros(monthly * holder / 100)} a month; "
+            + "; ".join(f"holder + {n} family member{'s' if n > 1 else ''} = {holder + each * n}% = "
+                        f"{euros(monthly * (holder + each * n) / 100)} a month" for n in (1, 2, 3))
+            + "."
+        )
         for percent in percentages["IPREM"]:
-            lines.append(f"{percent}% of the IPREM = {euros(monthly * percent / 100)} a month ({euros(monthly * 12 * percent / 100)} a year).")
-        main, family = holder_first(percentages["IPREM"])
-        if family:
-            each = family[0]
-            for n in (1, 2, 3):
-                total = main + each * n
-                lines.append(f"If the page asks {main}% for the holder and {each}% for each family member: holder + {n} = "
-                             f"{total}% of the IPREM = {euros(monthly * total / 100)} a month.")
+            if percent not in IPREM_RULE:
+                lines.append(f"{percent}% of the IPREM = {euros(monthly * percent / 100)} a month.")
     return lines
 
 
@@ -238,8 +250,11 @@ def calculated_totals(results) -> list[str]:
         cited += [f"{line} {cite}" for line in lines_for(source_id)]
     if income_numbers:
         path = MANUAL_DIR / f"{GENERAL_SOURCE}.txt"
-        visa_texts = [doc.page_content for doc, _d in results if doc.metadata.get("area") == "visa"]
-        cite = "".join(f"[{n}]" for n in income_numbers)
+        visa = [(n, doc.page_content) for n, (doc, _d) in enumerate(results, start=1)
+                if doc.metadata.get("area") == "visa" and (SMI_MENTION.search(doc.page_content) or IPREM_MENTION.search(doc.page_content))]
+        visa_texts = [text for _n, text in visa]
+        # The euro values come from the Régimen General page, the percentages from the visa pages.
+        cite = "".join(f"[{n}]" for n in sorted({*income_numbers, *(n for n, _t in visa)}))
         if path.exists():
             cited += [f"{line} {cite}" for line in income_lines(path.read_text(encoding="utf-8"), benchmark_percentages(visa_texts))]
     return cited

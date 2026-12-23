@@ -858,8 +858,85 @@ def test_a_visa_income_question_gets_the_smi_chunk_and_euro_amounts():
     results = add_income_benchmarks([(visa, 0.2)], type("K", (), {"documents": [smi]})())
     assert [doc.metadata["source_id"] for doc, _ in results] == ["visa-uge-teletrabajadores-faqs", GENERAL_SOURCE]
     context = build_context(results)
-    assert "200% of the SMI = €2,849.00 a month" in context and "[2]" in context
-    assert "275% of the SMI = €3,917.38 a month" in context
+    assert "holder alone = 200% = €2,849.00 a month" in context
+    assert "holder + 1 family member = 275% = €3,917.38 a month" in context
+    assert "a month. [1][2]" in context  # cites the visa page (percentages) and the SMI page (euros)
+    assert "IPREM" not in context.split("Calculated by the app")[1]  # the visa page only uses the SMI
     assert "worker's share" not in context  # no employee Social Security lines for a visa question
     # Without a visa page that mentions the SMI, nothing is added.
     assert add_income_benchmarks([(smi, 0.2)], type("K", (), {"documents": [smi]})()) == [(smi, 0.2)]
+
+
+def test_the_family_totals_are_there_even_when_the_holders_percentage_wasnt_found():
+    # A run that only found "75%" and "25%" told a couple that €1,068 a month was enough.
+    from ask import add_income_benchmarks, build_context
+    from rate_totals import GENERAL_SOURCE
+    visa = Document(page_content="Unidad familiar de dos miembros: 75% del SMI; 25% del SMI por cada miembro adicional.",
+                    metadata={"chunk_id": "visa-faq#3", "source_id": "visa-faq", "area": "visa", "title": "FAQ", "url": "https://x.gob.es"})
+    smi = Document(page_content="SALARIO MÍNIMO INTERPROFESIONAL (SMI) 2026: mensual 1.221,00 euros; anual 17.094,00 euros.",
+                   metadata={"chunk_id": f"{GENERAL_SOURCE}#3", "source_id": GENERAL_SOURCE, "area": "tax", "title": "RG", "url": "https://x.gob.es/rg"})
+    context = build_context(add_income_benchmarks([(visa, 0.2)], type("K", (), {"documents": [smi]})()))
+    assert "holder alone = 200% = €2,849.00 a month; holder + 1 family member = 275% = €3,917.38 a month" in context
+
+
+def test_a_non_lucrative_family_of_four_is_4200_a_month():
+    from rate_totals import GENERAL_SOURCE, MANUAL_DIR, income_lines
+    text = (MANUAL_DIR / f"{GENERAL_SOURCE}.txt").read_text(encoding="utf-8")
+    lines = income_lines(text, {"IPREM": [400, 100]})
+    assert any("holder + 3 family members = 700% = €4,200.00 a month" in line for line in lines)
+    assert not any("SMI" in line for line in lines)
+
+
+@pytest.mark.parametrize("english", [
+    "Not in these sources: they don't cover Spanish citizenship.",
+    "**Not covered by the official sources** here.",
+])
+def test_not_in_these_sources_counts_as_a_decline(english):
+    assert model_said_dont_know(f"## English\n{english}\n\n## Español\nNo.")
+
+
+def test_not_confirmed_is_still_an_answer():
+    assert not model_said_dont_know("## English\nNot confirmed for 2026: the €80 fee is for 2023-2025 [1].\n\n## Español\nNo.")
+
+
+def test_the_yes_no_rule_keeps_i_dont_know_for_uncovered_questions():
+    from ask import SYSTEM_PROMPT
+    assert 'never with "Not confirmed" or "Not in these sources"' in SYSTEM_PROMPT
+
+
+def test_a_bilbao_answer_gets_no_state_or_beckham_scales():
+    from ask import FORAL_NOTE
+    state_doc = make_doc("tax-irpf-escala-general-estatal#0", "tax-irpf-escala-general-estatal")
+    beckham = make_doc("tax-beckham-escalas#0", "tax-beckham-escalas")
+    residence = make_doc("tax-residencia-fiscal-persona-fisica#0", "tax-residencia-fiscal-persona-fisica")
+    state = "tax: escala general estatal del IRPF tipos por tramos de base liquidable"
+    seen = []
+
+    class Recorder(ScriptedLLM):
+        def invoke(self, messages):
+            seen.append(messages[-1].content)
+            return super().invoke(messages)
+
+    class TaxStore(AnyQueryStore):
+        def similarity_search_with_score(self, query, k, **kwargs):
+            return super().similarity_search_with_score(query, k)
+
+    llm = Recorder([state, "## English\nResidence [1].\n\n## Español\nResidencia [1]."])
+    result = answer_question("What income tax rates will I pay in Bilbao?", TaxStore([(state_doc, 0.2), (beckham, 0.25), (residence, 0.3)]), llm)
+    assert [doc.metadata["source_id"] for doc, _ in result.results] == ["tax-residencia-fiscal-persona-fisica"]
+    assert "escala-general" not in seen[-1] and FORAL_NOTE[0] in result.answer
+
+
+def test_a_bilbao_answer_with_only_scales_is_just_the_note():
+    from ask import FORAL_NOTE
+    state_doc = make_doc("tax-irpf-escala-general-estatal#0", "tax-irpf-escala-general-estatal")
+    state = "tax: escala general estatal del IRPF tipos por tramos de base liquidable"
+
+    class TaxStore(AnyQueryStore):
+        def similarity_search_with_score(self, query, k, **kwargs):
+            return super().similarity_search_with_score(query, k)
+
+    llm = ScriptedLLM([state])  # no answer call: nothing left to answer from
+    result = answer_question("What income tax rates will I pay in Pamplona?", TaxStore([(state_doc, 0.2)]), llm)
+    assert result.answer == f"## English\n{FORAL_NOTE[0]}\n\n## Español\n{FORAL_NOTE[1]}"
+    assert result.status == ANSWERED and len(llm.calls) == 1
