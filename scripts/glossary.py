@@ -73,7 +73,8 @@ _CLOSERS = r"[*_`\"'”’]*"
 def _pattern(term: str) -> re.Pattern:
     flags = re.IGNORECASE if any(c.islower() for c in term) else 0
     # (?<![\w-]) / (?![\w-]): whole words only, so "SMI" never matches inside "SMIs" or "ASMI".
-    return re.compile(rf"(?<![\w-])(?:{term}){_CLOSERS}(?![\w-])", flags)
+    # (?:['’]s)?: "RETA's base" gets "RETA's (...) base", not "RETA (...)'s base".
+    return re.compile(rf"(?<![\w-])(?:{term})(?:['’]s)?{_CLOSERS}(?![\w-])", flags)
 
 
 _TERM_PATTERNS = [(_pattern(term), english) for term, english in GLOSSARY]
@@ -98,8 +99,8 @@ def _parenthetical_after(text: str, end: int) -> tuple[int, int] | None:
 def _is_explanation(content: str) -> bool:
     """Does "(content)" explain the term in English, or is it just an acronym like "(IRNR)"?"""
     words = content.strip()
-    if not words or re.fullmatch(r"[A-Z0-9 .,/-]+", words):
-        return False  # "(IRNR)", "(art. 93)"-like labels are not an explanation
+    if not words or re.fullmatch(r"[A-Z0-9 .,/%€-]+", words):
+        return False  # "(IRNR)", "(art. 93)", "(31.50%)"-like labels are not an explanation
     return not _ANY_TERM.fullmatch(words)  # "(Impuesto sobre la Renta de no Residentes)" isn't either
 
 
@@ -112,6 +113,19 @@ def _explained(text: str, match: re.Match) -> bool:
 
 _URL = re.compile(r"https?://\S+")
 
+# "régimen general" is also an immigration term (régimen general de extranjería, the usual
+# permit route), so it is explained as Social Security only with Social Security close by.
+_SOCIAL_SECURITY_NEARBY = re.compile(r"Social Security|Seguridad Social|contribut|cotizaci", re.IGNORECASE)
+_NEEDS_CONTEXT = {"the general Social Security scheme for employees"}
+
+
+def _fits_context(text: str, match: re.Match, explanation: str) -> bool:
+    if explanation not in _NEEDS_CONTEXT:
+        return True
+    if re.match(r"\s+de extranjer[ií]a", text[match.end():], re.IGNORECASE):
+        return False
+    return bool(_SOCIAL_SECURITY_NEARBY.search(text[max(0, match.start() - 200):match.end() + 200]))
+
 
 def _inside_url(text: str, position: int) -> bool:
     """Is position inside a web address? ".../IRPF.html" must not become ".../IRPF (...).html"."""
@@ -121,7 +135,8 @@ def _inside_url(text: str, position: int) -> bool:
 def explain_terms(english: str) -> str:
     """Add "(English explanation)" after the first mention of each unexplained Spanish term."""
     for pattern, explanation in _TERM_PATTERNS:
-        matches = [m for m in pattern.finditer(english) if not _inside_url(english, m.start())]
+        matches = [m for m in pattern.finditer(english)
+                   if not _inside_url(english, m.start()) and _fits_context(english, m, explanation)]
         if not matches or any(_explained(english, m) for m in matches):
             continue
         first = matches[0]

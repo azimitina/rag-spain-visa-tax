@@ -13,7 +13,9 @@ const MAX_CITATION = 99
 export function parseCitationList(list: string): number[] | null {
   const numbers: number[] = []
   for (const part of list.split(',')) {
-    const [from, to = from] = part.split(/[-–]/).map((n) => Number(n.trim()))
+    const ends = part.split(/[-–]/).map((n) => Number(n.trim()))
+    if (ends.length > 2) return null // "1-2-3" isn't a range
+    const [from, to = from] = ends
     if (from < 1 || to < from || to > MAX_CITATION) return null
     for (let n = from; n <= to; n++) numbers.push(n)
   }

@@ -3,7 +3,7 @@ No network: we feed in small HTML strings and fake responses."""
 
 import pytest
 
-from download_sources import choose_encoding, clean_lines, html_to_text, is_pdf, remove_page_number, select_sources
+from download_sources import worth_retrying, choose_encoding, clean_lines, html_to_text, is_pdf, remove_page_number, select_sources
 
 
 class FakeResponse:
@@ -204,3 +204,10 @@ def test_a_colspan_heading_without_rowspans():
 def test_tables_without_merged_headings_are_unchanged():
     html = """<table><tr><th>Tramo</th><th>Base mínima</th></tr><tr><td>1</td><td colspan="2">653,59</td></tr></table>"""
     assert html_to_text(html).splitlines() == ["Tramo | Base mínima", "1 | 653,59"]
+
+
+def test_certificate_errors_are_not_retried():
+    import requests
+    assert not worth_retrying(requests.exceptions.SSLError("CERTIFICATE_VERIFY_FAILED"))
+    assert worth_retrying(requests.exceptions.ConnectTimeout("timed out"))
+    assert worth_retrying(requests.exceptions.ConnectionError("reset"))

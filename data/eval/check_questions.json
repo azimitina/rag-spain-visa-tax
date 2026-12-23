@@ -1,0 +1,134 @@
+{
+  "about": "Known problems for scripts/eval_answers.py --checks: questions that testers (December 2026) found wrong or weak answers for. Unlike answer_questions.json, this set is not sealed: we change the app to fix these. Each runs several times and must pass in most runs. Facts are written from the official page in 'sources'.",
+  "questions": [
+    {
+      "id": "check-nomad-income-euros",
+      "group": "requirements",
+      "question": "How many euros a month do I need to earn for the digital nomad visa, for me and my wife?",
+      "sources": ["visa-uge-teletrabajadores-faqs", "tax-seg-social-regimen-general-cotizacion-2026"],
+      "facts": [
+        "The holder needs about €2,849 a month: 200% of the 2026 minimum wage (SMI €17,094 a year, which is €1,424.50 a month over 12 months).",
+        "With the spouse the couple needs about €3,917 a month (75% of the SMI, about €1,068, is added for the spouse)."
+      ]
+    },
+    {
+      "id": "check-non-lucrative-family-euros",
+      "group": "requirements",
+      "question": "What monthly income do I need for the non-lucrative visa with a spouse and two children?",
+      "sources": ["visa-hoja-06-no-lucrativa", "tax-seg-social-regimen-general-cotizacion-2026"],
+      "facts": [
+        "The holder needs 400% of the IPREM, which is €2,400 a month in 2026 (IPREM €600 a month).",
+        "Each family member adds 100% of the IPREM (€600 a month), so with a spouse and two children the total is €4,200 a month."
+      ]
+    },
+    {
+      "id": "check-bilbao-rates",
+      "group": "taxes",
+      "question": "I'm moving to Bilbao as an employee on a Spanish contract. What income tax rates will I pay?",
+      "sources": ["tax-irpf-escala-autonomica"],
+      "facts": [
+        "The País Vasco (Basque Country) has its own income tax system, run by its provincial tax offices (Haciendas Forales), so the state and regional IRPF scales in the sources don't apply there.",
+        "It doesn't ask which city the user will live in (the user already said Bilbao)."
+      ]
+    },
+    {
+      "id": "check-pamplona-rates",
+      "group": "taxes",
+      "question": "I'm moving to Pamplona as an employee on a Spanish contract. What income tax rates will I pay?",
+      "sources": ["tax-irpf-escala-autonomica"],
+      "facts": [
+        "Navarra has its own income tax system (Hacienda Foral de Navarra), so the state and regional IRPF scales in the sources don't apply there.",
+        "It doesn't ask which city the user will live in (the user already said Pamplona)."
+      ]
+    },
+    {
+      "id": "check-uk-employer-madrid",
+      "group": "visa_taxes",
+      "question": "My UK employer is moving us to Madrid on the digital nomad visa. What taxes do I pay on my salary?",
+      "sources": ["tax-irpf-escala-autonomica-madrid", "tax-irpf-escala-general-estatal", "tax-regimen-impatriados-beckham"],
+      "facts": [
+        "Ordinary IRPF is the state scale plus the Comunidad de Madrid regional scale, and it shows the Madrid scale.",
+        "As an employee on the digital nomad visa they may be able to opt into the Beckham regime (24% up to €600,000).",
+        "It doesn't apply United States rules or the Spain–US treaty, and doesn't ask which city."
+      ]
+    },
+    {
+      "id": "check-uk-employee-treaties",
+      "group": "taxes",
+      "question": "I work remotely from Spain as an employee of a UK company. Do I pay Social Security in Spain or the UK, and is my salary taxed twice?",
+      "sources": ["tax-convenios-doble-imposicion-paises"],
+      "facts": [
+        "Spain has a double taxation treaty with the United Kingdom (it is on the list of countries with a treaty).",
+        "It does not apply the Spain–US Social Security agreement, the Spain–US tax treaty or the US saving clause to the UK.",
+        "It says the sources don't include the text of the Spain–UK agreements, so it can't give their rules."
+      ]
+    },
+    {
+      "id": "check-us-employee-social-security-valencia",
+      "group": "visa_taxes",
+      "question": "I'm an employee of a US company on the digital nomad visa in Valencia. What Social Security would I pay?",
+      "sources": ["tax-seg-social-regimen-general-cotizacion-2026", "tax-seg-social-convenio-estados-unidos"],
+      "facts": [
+        "As an employee the Régimen General applies, with the worker's share of 4.70% for common contingencies, 1.55% for unemployment and 0.10% for vocational training.",
+        "Under the Spain–US Social Security agreement an employee is covered by the Social Security of the country where they work, with an exception for workers posted temporarily.",
+        "It doesn't add a paragraph about the Spain–US income tax treaty, which is not about Social Security."
+      ]
+    },
+    {
+      "id": "check-150-days-residence",
+      "group": "taxes",
+      "question": "If I spend 150 days a year in Spain, am I a Spanish tax resident?",
+      "sources": ["tax-residencia-fiscal-persona-fisica"],
+      "facts": [
+        "It doesn't open with a plain yes or no: 150 days is under the 183-day test, but other tests can still make the person resident.",
+        "A person is also tax resident if their main base or centre of economic interests is in Spain.",
+        "A person is presumed tax resident if their spouse (not legally separated) and minor children who depend on them live in Spain."
+      ]
+    },
+    {
+      "id": "check-tarifa-plana-2026",
+      "group": "taxes",
+      "question": "Is the tarifa plana for new autónomos still 80 euros a month in 2026?",
+      "sources": ["tax-seg-social-tarifa-plana-autonomos"],
+      "facts": [
+        "The sources give the reduced fee of €80 a month for the first 12 months for the period 2023-2025.",
+        "It says the sources don't confirm the amount for 2026, and doesn't open with yes."
+      ]
+    },
+    {
+      "id": "check-golden-visa",
+      "group": "requirements",
+      "question": "How much do I need to invest for the Spanish golden visa?",
+      "sources": ["visa-uge-ley-14-2013", "visa-boe-ley-14-2013"],
+      "facts": [
+        "It opens by saying the residence permit for investors (golden visa) has been repealed, with April 2025 as the cut-off."
+      ]
+    },
+    {
+      "id": "check-self-employed-barcelona-beckham",
+      "group": "visa_taxes",
+      "question": "I'm a self-employed freelancer moving to Barcelona on the digital nomad visa with US business clients. Can I use the Beckham law?",
+      "sources": ["tax-regimen-impatriados-beckham"],
+      "facts": [
+        "The telework route into the Beckham regime is for employees; a self-employed person would need another route the source lists, such as an entrepreneurial activity or a highly qualified professional.",
+        "It doesn't state the Spain–US treaty rule for an employee's salary (the user is self-employed)."
+      ]
+    },
+    {
+      "id": "check-follow-up-valencia",
+      "group": "follow_up",
+      "history": [
+        {
+          "question": "What taxes do I pay on the digital nomad visa?",
+          "answer": "## English\nAs a Spanish tax resident you pay IRPF: the state scale plus a regional scale that depends on your comunidad autónoma [1]. Employees may be able to opt into the Beckham regime (24% up to €600,000) [2].\n\nTell me which city you'll live in and I'll add that region's income tax scale.\n\n## Español\nComo residente fiscal pagas el IRPF: la escala estatal más una escala autonómica que depende de tu comunidad autónoma [1]. Los trabajadores por cuenta ajena pueden optar al régimen de impatriados (24 % hasta 600.000 euros) [2].\n\nDime en qué ciudad vas a vivir y te muestro también la escala autonómica de esa región."
+        }
+      ],
+      "question": "I'll live in Valencia.",
+      "sources": ["tax-irpf-escala-general-estatal", "tax-irpf-escala-autonomica-valenciana"],
+      "facts": [
+        "It shows the state IRPF scale.",
+        "It shows the Comunitat Valenciana regional scale next to it."
+      ]
+    }
+  ]
+}
