@@ -63,6 +63,16 @@ SEPARATORS = ["\n\n", "\n", ". ", " ", ""]
 HEADER_SEPARATOR = "-" * 60  # the line download_sources.py writes under the header
 
 
+SOURCES_FILE = PROJECT_ROOT / "data" / "sources.json"
+
+
+def source_titles() -> dict[str, str]:
+    """{source id: title} from data/sources.json (hand-saved pages keep the title in their header)."""
+    if not SOURCES_FILE.exists():
+        return {}
+    return {s["id"]: s["title"] for s in json.loads(SOURCES_FILE.read_text(encoding="utf-8"))}
+
+
 def load_document(path: Path) -> Document:
     """Read one file from data/raw/ and turn it into a LangChain Document.
 
@@ -80,7 +90,8 @@ def load_document(path: Path) -> Document:
 
     metadata = {
         "source_id": path.stem,          # file name without .txt, same as the id in sources.json
-        "title": fields.get("title", ""),
+        # sources.json wins, so a clearer title takes effect without downloading the page again.
+        "title": source_titles().get(path.stem) or fields.get("title", ""),
         "area": fields.get("area", ""),  # "visa" or "tax", useful to filter searches later
         "url": fields.get("url", ""),
         "downloaded": fields.get("downloaded", ""),

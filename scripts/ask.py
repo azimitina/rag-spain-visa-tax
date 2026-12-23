@@ -393,7 +393,105 @@ def to_spanish_queries(question: str, llm) -> list[str]:
     queries = parse_queries(response.content)
     if any(q.strip(" .").upper() == OUT_OF_SCOPE for q in queries):
         return []
-    return add_treaty_salary_query(question, add_beckham_scale(question, expand_tax_profiles(queries))) or [question]
+    queries = add_beckham_scale(question, expand_tax_profiles(queries))
+    queries = add_treaty_salary_query(question, queries)
+    queries = add_regional_scale(question, queries)
+    queries = add_treaty_list_query(question, queries)
+    queries = add_general_regime(question, queries)
+    return queries or [question]
+
+
+# A city or region the user names -> the comunidad autónoma whose income tax scale applies,
+# in the words of the regional scale pages. Lowercase without accents, like REGIONS.
+REGION_OF = {
+    "madrid": "Comunidad de Madrid",
+    "barcelona": "Cataluña", "girona": "Cataluña", "tarragona": "Cataluña", "lleida": "Cataluña",
+    "cataluna": "Cataluña", "catalunya": "Cataluña",
+    "valencia": "Comunitat Valenciana", "valenciana": "Comunitat Valenciana", "alicante": "Comunitat Valenciana",
+    "castellon": "Comunitat Valenciana",
+    "sevilla": "Andalucía", "seville": "Andalucía", "malaga": "Andalucía", "granada": "Andalucía",
+    "cordoba": "Andalucía", "cadiz": "Andalucía", "andalucia": "Andalucía",
+    "zaragoza": "Aragón", "aragon": "Aragón",
+    "oviedo": "Principado de Asturias", "gijon": "Principado de Asturias", "asturias": "Principado de Asturias",
+    "palma": "Illes Balears", "mallorca": "Illes Balears", "ibiza": "Illes Balears", "baleares": "Illes Balears",
+    "balears": "Illes Balears",
+    "tenerife": "Canarias", "las palmas": "Canarias", "gran canaria": "Canarias", "canarias": "Canarias",
+    "cantabria": "Cantabria",
+    "toledo": "Castilla-La Mancha", "castilla-la mancha": "Castilla-La Mancha", "castilla la mancha": "Castilla-La Mancha",
+    "valladolid": "Castilla y León", "salamanca": "Castilla y León", "leon": "Castilla y León",
+    "castilla y leon": "Castilla y León",
+    "badajoz": "Extremadura", "caceres": "Extremadura", "extremadura": "Extremadura",
+    "a coruna": "Galicia", "la coruna": "Galicia", "vigo": "Galicia", "santiago de compostela": "Galicia",
+    "galicia": "Galicia",
+    "murcia": "Región de Murcia", "logrono": "La Rioja", "rioja": "La Rioja",
+}
+
+
+def region_named(question: str) -> str | None:
+    """The comunidad autónoma of the first place the question names, or None."""
+    text = plain(question)
+    # Longest names first, so "castilla y leon" wins over "leon".
+    for place in sorted(REGION_OF, key=len, reverse=True):
+        if re.search(rf"\b{re.escape(place)}\b", text):
+            return REGION_OF[place]
+    return None
+
+
+def add_regional_scale(question: str, queries: list[str]) -> list[str]:
+    """A tax question that names a city also gets that region's scale searched, next to the state scale.
+
+    The rewrite prompt asks for this, but the model often forgot: "My UK employer is moving us to
+    Madrid" got the state scale only. And a follow-up "I'll live in Valencia." searched only the
+    regional scale, so the answer lost the state half.
+    """
+    region = region_named(question)
+    if region is None:
+        return queries
+    has_state = any("escala general estatal" in q for q in queries)
+    has_regional = any("escala autonómica" in q and names_a_region(q) for q in queries)
+    if has_state and not has_regional:
+        return [*queries, f"tax: escala autonómica del IRPF de {region}"]
+    if has_regional and not has_state:
+        return [*queries, BRACKETS]
+    return queries
+
+
+# Countries other than the US that users work for. Only the US has its agreements among the
+# sources; for the others, the treaty list says whether a double taxation treaty exists.
+OTHER_COUNTRY = re.compile(
+    r"\b(UK|U\.K\.|United Kingdom|Britain|British|England|English company|Germany|German|France|French|Italy|Italian|"
+    r"Portugal|Portuguese|Netherlands|Dutch|Ireland|Irish|Belgium|Switzerland|Swiss|Sweden|Swedish|Norway|Denmark|"
+    r"Poland|Canada|Canadian|Mexico|Mexican|Brazil|Argentina|Colombia|Chile|India|Indian|China|Chinese|Japan|"
+    r"Australia|Australian|New Zealand|Reino Unido|Alemania|Francia|Italia|Canadá|México)\b"
+)
+TREATY_LIST = "tax: países con convenio para evitar la doble imposición con España"
+FOREIGN_INCOME = re.compile(r"compan|employer|client|salary|income|taxed twice|double tax|treaty|social security|empresa|convenio",
+                            re.IGNORECASE)
+
+
+def add_treaty_list_query(question: str, queries: list[str]) -> list[str]:
+    """Someone working for a UK or German company also gets the list of treaty countries searched.
+
+    Without it, a UK question found only the Spain–US texts (they look alike), and the answer
+    couldn't say whether Spain has a treaty with the UK.
+    """
+    if not (OTHER_COUNTRY.search(question) and FOREIGN_INCOME.search(question)) or TREATY_LIST in queries:
+        return queries
+    return [*queries, TREATY_LIST]
+
+
+SOCIAL_SECURITY_WORDS = re.compile(r"social security|seguridad social|cotiza|contributions?\b", re.IGNORECASE)
+
+
+def add_general_regime(question: str, queries: list[str]) -> list[str]:
+    """An employee asking about Social Security always gets the Régimen General rates searched.
+
+    "Employee of a US company on the digital nomad visa: what Social Security would I pay?"
+    found the US agreement and the RETA page, and the answer gave no employee rates.
+    """
+    if not (EMPLOYEE_WORDS.search(question) and SOCIAL_SECURITY_WORDS.search(question)) or GENERAL_REGIME in queries:
+        return queries
+    return [*queries, GENERAL_REGIME]
 
 
 def best_similarity(results) -> float | None:

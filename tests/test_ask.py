@@ -940,3 +940,49 @@ def test_a_bilbao_answer_with_only_scales_is_just_the_note():
     result = answer_question("What income tax rates will I pay in Pamplona?", TaxStore([(state_doc, 0.2)]), llm)
     assert result.answer == f"## English\n{FORAL_NOTE[0]}\n\n## Español\n{FORAL_NOTE[1]}"
     assert result.status == ANSWERED and len(llm.calls) == 1
+
+
+# --- Search additions from the second round of tester feedback ----------------------------
+
+STATE_SCALE = "tax: escala general estatal del IRPF tipos por tramos de base liquidable"
+
+
+@pytest.mark.parametrize("question, region", [
+    ("My UK employer is moving us to Madrid on the digital nomad visa. What taxes do I pay?", "Comunidad de Madrid"),
+    ("I'll live in Valencia. What income tax?", "Comunitat Valenciana"),
+    ("Taxes as a freelancer in Barcelona?", "Cataluña"),
+    ("Moving to Castilla y León, what tax rates?", "Castilla y León"),
+])
+def test_a_named_city_gets_its_regional_scale_searched(question, region):
+    from ask import add_regional_scale
+    assert add_regional_scale(question, [STATE_SCALE]) == [STATE_SCALE, f"tax: escala autonómica del IRPF de {region}"]
+
+
+def test_a_regional_scale_also_gets_the_state_scale():
+    from ask import add_regional_scale, region_unknown
+    regional = "tax: escala autonómica del IRPF de Comunitat Valenciana"
+    queries = add_regional_scale("What taxes on the digital nomad visa if I live in Valencia?", [regional])
+    assert queries == [regional, STATE_SCALE]
+    assert not region_unknown(queries)
+
+
+def test_no_regional_scale_without_a_named_place():
+    from ask import add_regional_scale
+    assert add_regional_scale("What income tax do I pay?", [STATE_SCALE]) == [STATE_SCALE]
+    assert add_regional_scale("What is the tarifa plana in Madrid?", ["tax: tarifa plana"]) == ["tax: tarifa plana"]
+
+
+def test_another_country_gets_the_treaty_list_searched():
+    from ask import TREATY_LIST, add_treaty_list_query
+    question = "I work remotely from Spain as an employee of a UK company. Is my salary taxed twice?"
+    assert add_treaty_list_query(question, ["tax: convenio Reino Unido"]) == ["tax: convenio Reino Unido", TREATY_LIST]
+    assert add_treaty_list_query("I work for a US company. Taxed twice?", ["q"]) == ["q"]
+    assert add_treaty_list_query("Can I answer in English?", ["q"]) == ["q"]
+
+
+def test_an_employee_asking_about_social_security_gets_the_general_regime():
+    from ask import GENERAL_REGIME, add_general_regime
+    question = "I'm an employee of a US company on the digital nomad visa in Valencia. What Social Security would I pay?"
+    assert add_general_regime(question, ["q"]) == ["q", GENERAL_REGIME]
+    assert add_general_regime("I'm self-employed. What Social Security do I pay?", ["q"]) == ["q"]
+    assert add_general_regime("I'm an employee. What income tax?", ["q"]) == ["q"]
