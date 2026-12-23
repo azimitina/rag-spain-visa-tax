@@ -211,3 +211,8 @@ def test_certificate_errors_are_not_retried():
     assert not worth_retrying(requests.exceptions.SSLError("CERTIFICATE_VERIFY_FAILED"))
     assert worth_retrying(requests.exceptions.ConnectTimeout("timed out"))
     assert worth_retrying(requests.exceptions.ConnectionError("reset"))
+
+
+def test_section_headings_are_marked():
+    html = "<main><h1>Pagos</h1><h2><span>Modelo</span> 130<br></h2><p>El 20 %.</p><h3></h3><h3>Plazos</h3><p>Abril.</p></main>"
+    assert html_to_text(html) == "Pagos\n## Modelo 130\nEl 20 %.\n### Plazos\nAbril."

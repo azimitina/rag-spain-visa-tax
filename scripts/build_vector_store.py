@@ -31,6 +31,12 @@ from vector_store import (
 BATCH_SIZE = 100
 
 
+def chunk_heading(metadata: dict) -> str:
+    """The line on top of a chunk: "page title — section", or just the title if the section isn't known."""
+    section = metadata.get("section")
+    return f"{metadata['title']} — {section}" if section else metadata["title"]
+
+
 def load_chunks(path=CHUNKS_FILE) -> list[Document]:
     documents = []
     with open(path, encoding="utf-8") as f:
@@ -40,7 +46,8 @@ def load_chunks(path=CHUNKS_FILE) -> list[Document]:
             # middle of a page ("Requisitos: ...") often doesn't say which permit it is
             # about; with the title it does, so searches for that permit find it.
             # Like adding a section heading back onto a paragraph you cut out of an article.
-            text = f"{row['metadata']['title']}\n\n{row['text']}"
+            # The section does the same inside a page: two parts of one page can start with the same words.
+            text = f"{chunk_heading(row['metadata'])}\n\n{row['text']}"
             documents.append(Document(page_content=text, metadata=row["metadata"]))
     return documents
 

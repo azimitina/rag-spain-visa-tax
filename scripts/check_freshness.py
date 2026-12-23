@@ -64,6 +64,8 @@ def fingerprint(text: str) -> str:
     BOE PDF with one extra space ("________ 9697"), which is a false "page changed". Words,
     numbers and punctuation still count, so a real change to a rate or a rule is caught.
     """
+    # The "## " that download_sources.py puts before a heading is ours, not the page's.
+    text = re.sub(r"^#{2,4} ", "", text, flags=re.MULTILINE)
     normalised = re.sub(r"\s+", "", text)
     return hashlib.sha256(normalised.encode("utf-8")).hexdigest()[:16]
 
