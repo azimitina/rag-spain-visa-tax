@@ -436,7 +436,10 @@ def test_add_next_chunks_skips_chunks_already_picked_or_missing():
 
 def test_system_prompt_always_gives_the_ordinary_irpf_fallback_next_to_beckham():
     from ask import SYSTEM_PROMPT
-    assert "always say what applies otherwise" in SYSTEM_PROMPT
+    assert "say what applies otherwise or after it ends: ordinary IRPF" in SYSTEM_PROMPT
+    # ...but the residence test only as a source states it (a tester found "more than 183 days"
+    # copied from the prompt into answers whose sources didn't say it).
+    assert "if no source states the test, say only that ordinary IRPF applies" in SYSTEM_PROMPT
     assert "highly qualified professional, EU Blue Card" in SYSTEM_PROMPT
 
 
@@ -771,3 +774,92 @@ def test_retrieve_searches_a_fallback_query_once():
     question = "What is the tarifa plana?"
     retrieve(question, [question], CountingStore())
     assert calls == [question]
+
+
+# --- Answer rules from the second round of tester feedback --------------------------------
+
+def test_us_agreements_are_left_out_of_a_uk_question():
+    from ask import US_ONLY_PAGES, is_unasked_us_page
+    us_page = Document(page_content="Convenio", metadata={"source_id": next(iter(US_ONLY_PAGES))})
+    other = Document(page_content="Lista", metadata={"source_id": "tax-convenios-doble-imposicion-paises"})
+    assert is_unasked_us_page(us_page, "I work for a UK company. Is my salary taxed twice?")
+    assert is_unasked_us_page(us_page, "My employer is moving us to Madrid")  # "us" isn't the US
+    assert not is_unasked_us_page(us_page, "I work for a US company. Is my salary taxed twice?")
+    assert not is_unasked_us_page(us_page, "Trabajo para una empresa de Estados Unidos")
+    assert not is_unasked_us_page(other, "I work for a UK company.")
+
+
+def test_retrieve_drops_us_pages_for_another_country():
+    from ask import US_ONLY_PAGES
+    us = make_doc("tax-convenio-doble-imposicion-estados-unidos#3", "tax-convenio-doble-imposicion-estados-unidos")
+    assert us.metadata["source_id"] in US_ONLY_PAGES
+    keep = make_doc("tax-convenios-doble-imposicion-paises#0", "tax-convenios-doble-imposicion-paises")
+    store = AnyQueryStore([(us, 0.2), (keep, 0.3)])
+    found = [doc.metadata["source_id"] for doc, _ in retrieve("UK company, taxed twice?", ["convenio Reino Unido"], store)]
+    assert "tax-convenio-doble-imposicion-estados-unidos" not in found and "tax-convenios-doble-imposicion-paises" in found
+
+
+def test_unfilled_placeholder_queries_are_dropped():
+    assert parse_queries("tax: convenio España <país> rentas\ntax: modelo 130") == ["tax: modelo 130"]
+
+
+def test_the_treaty_salary_rule_is_not_added_to_a_social_security_question():
+    from ask import TREATY_SOURCE, add_treaty_salary_rule
+    article = Document(page_content="Artículo 16 ... por razón de un empleo ...",
+                       metadata={"chunk_id": f"{TREATY_SOURCE}#40", "source_id": TREATY_SOURCE})
+    answer = "## English\nRégimen General [1].\n\n## Español\nRégimen General [1]."
+    question = "I'm an employee of a US company on the digital nomad visa in Valencia. What Social Security would I pay?"
+    assert add_treaty_salary_rule(question, answer, [(article, 0.3)]) == answer
+    taxes = "As an employee of a US company, what taxes and Social Security would I pay?"
+    assert "taxed only in Spain" in add_treaty_salary_rule(taxes, answer, [(article, 0.3)])
+
+
+def test_a_basque_or_navarra_income_tax_answer_gets_the_foral_note():
+    from ask import FORAL_NOTE, add_foral_note, asks_income_tax, lives_in_foral_region
+    state = "tax: escala general estatal del IRPF tipos por tramos de base liquidable"
+    for question in ["What income tax rates will I pay in Bilbao?", "I'm moving to Pamplona. What taxes do I pay?"]:
+        assert lives_in_foral_region(question, [state]) and asks_income_tax(question, [state])
+    assert not lives_in_foral_region("What income tax rates will I pay in Madrid?", [state])
+    english, spanish = add_foral_note("## English\nX [1].\n\n## Español\nX [1].").split("## Español")
+    assert FORAL_NOTE[0] in english and FORAL_NOTE[1] in spanish
+
+
+def test_answer_question_adds_the_foral_note_and_no_city_question():
+    from ask import CITY_QUESTION, FORAL_NOTE
+    state = "tax: escala general estatal del IRPF tipos por tramos de base liquidable"
+    llm = ScriptedLLM([state, "## English\nState scale [1].\n\n## Español\nEscala estatal [1]."])
+    class TaxStore(AnyQueryStore):
+        def similarity_search_with_score(self, query, k, **kwargs):  # accepts the "tax:" filter
+            return super().similarity_search_with_score(query, k)
+
+    result = answer_question("What income tax rates will I pay in Bilbao?", TaxStore([(make_doc("a#0"), 0.2)]), llm)
+    assert FORAL_NOTE[0] in result.answer and CITY_QUESTION[0] not in result.answer
+
+
+def test_system_prompt_rules_from_the_second_round():
+    from ask import REWRITE_PROMPT, SYSTEM_PROMPT
+    assert "never apply the Spain–US agreement, the Spain–US treaty or the US saving clause" in SYSTEM_PROMPT
+    assert 'open with "It depends" or "Not confirmed"' in SYSTEM_PROMPT
+    assert "has been repealed (derogado)" in SYSTEM_PROMPT
+    assert "give that euro amount, not only the percentage" in SYSTEM_PROMPT
+    assert "tax: países con convenio para evitar la doble imposición con España" in REWRITE_PROMPT
+    assert 'Use "reagrupación familiar" only for the family reunification permit' in REWRITE_PROMPT
+
+
+def test_a_visa_income_question_gets_the_smi_chunk_and_euro_amounts():
+    from ask import add_income_benchmarks, build_context
+    from rate_totals import GENERAL_SOURCE
+    visa = Document(page_content="Ingresos del 200% del salario mínimo interprofesional; 75% del SMI para el primer familiar.",
+                    metadata={"chunk_id": "visa-uge-teletrabajadores-faqs#2", "source_id": "visa-uge-teletrabajadores-faqs",
+                              "area": "visa", "title": "FAQ", "url": "https://example.gob.es/faq"})
+    smi = Document(page_content="SALARIO MÍNIMO INTERPROFESIONAL (SMI) 2026: mensual 1.221,00 euros; anual 17.094,00 euros.",
+                   metadata={"chunk_id": f"{GENERAL_SOURCE}#3", "source_id": GENERAL_SOURCE, "area": "tax",
+                             "title": "Régimen General", "url": "https://example.gob.es/rg"})
+    results = add_income_benchmarks([(visa, 0.2)], type("K", (), {"documents": [smi]})())
+    assert [doc.metadata["source_id"] for doc, _ in results] == ["visa-uge-teletrabajadores-faqs", GENERAL_SOURCE]
+    context = build_context(results)
+    assert "200% of the SMI = €2,849.00 a month" in context and "[2]" in context
+    assert "275% of the SMI = €3,917.38 a month" in context
+    assert "worker's share" not in context  # no employee Social Security lines for a visa question
+    # Without a visa page that mentions the SMI, nothing is added.
+    assert add_income_benchmarks([(smi, 0.2)], type("K", (), {"documents": [smi]})()) == [(smi, 0.2)]

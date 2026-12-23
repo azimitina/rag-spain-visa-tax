@@ -133,6 +133,85 @@ def general_regime_lines(text: str) -> list[str]:
 
 CALCULATORS = {RETA_SOURCE: reta_lines, GENERAL_SOURCE: general_regime_lines}
 
+# --- Income requirements in euros ----------------------------------------------------------
+# Visa pages set income as a percentage of the minimum wage (SMI) or of the IPREM ("200% del
+# SMI", "400% del IPREM") and never give the euro amount. A tester asked "how many euros a
+# month?" and got "the sources don't give the euro amount", although the 2026 values are on
+# the hand-saved Régimen General page. So, like the RETA total, the euros are worked out here.
+#
+# The SMI is paid in 14 payments a year (€1,221 x 14 = €17,094). Monthly income requirements
+# use the yearly amount spread over 12 months (€1,424.50), as the immigration office does for
+# the digital nomad visa: 200% = €2,849 a month in 2026, not 2 x €1,221.
+
+INCOME_ADDED_FOR = "income"  # metadata["added_for"] on a chunk added only for these euro amounts
+SMI_LINE = re.compile(r"\(SMI\) (\d{4}):[^\n]*?mensual ([\d.,]+) euros; anual ([\d.,]+) euros")
+IPREM_LINE = re.compile(r"\(IPREM\) (\d{4}):[^\n]*?mensual ([\d.,]+) euros")
+# "200% del SMI", "el 75 % del salario mínimo interprofesional", "400 por ciento del IPREM"
+PERCENT_OF = re.compile(
+    r"(\d{1,3})\s*(?:%|por ciento)\s*(?:del?\s+)?(?:(?:el|la)\s+)?(?:indicador público de renta de efectos múltiples\s*)?"
+    r"(SMI|salario m[ií]nimo interprofesional|IPREM)",
+    re.IGNORECASE,
+)
+
+
+def benchmark_percentages(texts: list[str]) -> dict[str, list[int]]:
+    """{"SMI": [200, 75, 25], "IPREM": [400, 100]}: the percentages the visa pages ask for, in order."""
+    found: dict[str, list[int]] = {"SMI": [], "IPREM": []}
+    for text in texts:
+        for number, name in PERCENT_OF.findall(text):
+            key = "IPREM" if name.upper() == "IPREM" else "SMI"
+            if int(number) not in found[key]:
+                found[key].append(int(number))
+    return found
+
+
+def holder_first(percentages: list[int]) -> tuple[int | None, list[int]]:
+    """The holder's percentage is the biggest one; the family members' follow in page order."""
+    if not percentages:
+        return None, []
+    main = max(percentages)
+    return main, [p for p in percentages if p != main]
+
+
+def income_lines(text: str, percentages: dict[str, list[int]]) -> list[str]:
+    """The SMI and IPREM in euros, and the percentages the retrieved visa pages ask for."""
+    lines = []
+    smi, iprem = SMI_LINE.search(text), IPREM_LINE.search(text)
+    if smi:
+        year, monthly14, yearly = smi.group(1), to_decimal(smi.group(2)), to_decimal(smi.group(3))
+        per_month = yearly / 12
+        lines.append(
+            f"Minimum wage (SMI, salario mínimo interprofesional) {year}: {euros(yearly)} a year, paid in 14 payments of "
+            f"{euros(monthly14)}; spread over 12 months that is {euros(per_month)} a month, the amount monthly income "
+            f"requirements are worked out on."
+        )
+        for percent in percentages["SMI"]:
+            lines.append(f"{percent}% of the SMI = {euros(per_month * percent / 100)} a month ({euros(yearly * percent / 100)} a year).")
+        main, family = holder_first(percentages["SMI"])
+        if family:
+            # Digital nomad visa: the holder's %, the first family member's %, then each further one's %.
+            first, further = family[0], (family[1] if len(family) > 1 else None)
+            steps = [("holder + 1 family member", main + first)]
+            if further:
+                steps += [(f"holder + {n} family members", main + first + further * (n - 1)) for n in (2, 3)]
+            for label, total in steps:
+                lines.append(f"If the page asks {main}% for the holder, {first}% for the first family member"
+                             + (f" and {further}% for each further one" if further else "")
+                             + f": {label} = {total}% of the SMI = {euros(per_month * total / 100)} a month.")
+    if iprem:
+        year, monthly = iprem.group(1), to_decimal(iprem.group(2))
+        lines.append(f"IPREM {year}: {euros(monthly)} a month ({euros(monthly * 12)} a year).")
+        for percent in percentages["IPREM"]:
+            lines.append(f"{percent}% of the IPREM = {euros(monthly * percent / 100)} a month ({euros(monthly * 12 * percent / 100)} a year).")
+        main, family = holder_first(percentages["IPREM"])
+        if family:
+            each = family[0]
+            for n in (1, 2, 3):
+                total = main + each * n
+                lines.append(f"If the page asks {main}% for the holder and {each}% for each family member: holder + {n} = "
+                             f"{total}% of the IPREM = {euros(monthly * total / 100)} a month.")
+    return lines
+
 
 @cache
 def lines_for(source_id: str) -> tuple[str, ...]:
@@ -146,12 +225,21 @@ def lines_for(source_id: str) -> tuple[str, ...]:
 def calculated_totals(results) -> list[str]:
     """Totals for the pages among the results, each ending with the source numbers to cite."""
     numbers: dict[str, list[int]] = {}
+    income_numbers: list[int] = []
     for number, (doc, _distance) in enumerate(results, start=1):
         source_id = doc.metadata.get("source_id")
-        if source_id in CALCULATORS:
+        if source_id == GENERAL_SOURCE and ("(SMI)" in doc.page_content or "(IPREM)" in doc.page_content):
+            income_numbers.append(number)
+        if source_id in CALCULATORS and doc.metadata.get("added_for") != INCOME_ADDED_FOR:
             numbers.setdefault(source_id, []).append(number)
     cited = []
     for source_id, chunk_numbers in numbers.items():
         cite = "".join(f"[{n}]" for n in chunk_numbers)
         cited += [f"{line} {cite}" for line in lines_for(source_id)]
+    if income_numbers:
+        path = MANUAL_DIR / f"{GENERAL_SOURCE}.txt"
+        visa_texts = [doc.page_content for doc, _d in results if doc.metadata.get("area") == "visa"]
+        cite = "".join(f"[{n}]" for n in income_numbers)
+        if path.exists():
+            cited += [f"{line} {cite}" for line in income_lines(path.read_text(encoding="utf-8"), benchmark_percentages(visa_texts))]
     return cited
