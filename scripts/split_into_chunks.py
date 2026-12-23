@@ -23,6 +23,7 @@ Run it from the project folder:
     python scripts/split_into_chunks.py
 """
 
+import re                             # find the heading lines
 import json                          # write each chunk as one JSON line
 from pathlib import Path             # nicer way to work with file paths
 
@@ -58,6 +59,8 @@ CHUNK_OVERLAP = 150
 # sentences, then at spaces. It only falls back to the next one when a piece is
 # still bigger than CHUNK_SIZE. So chunks follow the natural structure of the text
 # whenever possible. That's the "recursive" part of the name.
+# (Cutting at every section heading too was tried: it left chunks with nothing but a page
+# title in them. Chunks get their section as a label instead, see add_sections.)
 SEPARATORS = ["\n\n", "\n", ". ", " ", ""]
 
 HEADER_SEPARATOR = "-" * 60  # the line download_sources.py writes under the header
@@ -71,6 +74,18 @@ def source_titles() -> dict[str, str]:
     if not SOURCES_FILE.exists():
         return {}
     return {s["id"]: s["title"] for s in json.loads(SOURCES_FILE.read_text(encoding="utf-8"))}
+
+
+def source_sections() -> dict[str, dict[str, str]]:
+    """{source id: {how a paragraph starts: section name}} from data/sources.json.
+
+    For pages that start a section with a sentence instead of a real heading. The modelo 130
+    page does: "Los contribuyentes en estimación directa..." and "...en estimación objetiva..."
+    are plain paragraphs, and the rules under them start with the same words.
+    """
+    if not SOURCES_FILE.exists():
+        return {}
+    return {s["id"]: s["sections"] for s in json.loads(SOURCES_FILE.read_text(encoding="utf-8")) if "sections" in s}
 
 
 def load_document(path: Path) -> Document:
@@ -104,6 +119,56 @@ def find_source_files(raw_dir: Path = RAW_DIR, manual_dir: Path = MANUAL_DIR) ->
     return sorted([*raw_dir.glob("*.txt"), *manual_dir.glob("*.txt")], key=lambda p: p.name)
 
 
+MAX_HEADING = 100  # some "headings" on the official pages are a whole paragraph
+HEADING = re.compile(r"^(#{2,4}) (.+)$", re.MULTILINE)
+
+
+def find_sections(text: str, starts: dict[str, str] | None = None) -> list[tuple[int, str]]:
+    """[(where it starts, "Plazos > Primer trimestre")] for each heading, with the headings above it.
+
+    Like building breadcrumbs from a page's h2 / h3 / h4. starts adds sections that begin
+    with a plain paragraph (see source_sections).
+    """
+    sections, path = [], {}
+    for match in HEADING.finditer(text):
+        level = len(match.group(1))
+        path = {depth: name for depth, name in path.items() if depth < level}
+        name = match.group(2).strip()
+        path[level] = name if len(name) <= MAX_HEADING else f"{name[:MAX_HEADING].rsplit(' ', 1)[0]}…"
+        sections.append((match.start(), " > ".join(path[depth] for depth in sorted(path))))
+    for start, name in (starts or {}).items():
+        sections += [(match.start(), name) for match in re.finditer(rf"^{re.escape(start)}", text, re.MULTILINE)]
+    return sorted(sections)
+
+
+def main_section(sections: list[tuple[int, str]], start: int, end: int) -> str | None:
+    """The section that covers most of text[start:end], or None (text before the first heading)."""
+    marks = [(0, None), *sections, (end, None)]
+    covered: dict[str | None, int] = {}
+    for (at, name), (following, _next) in zip(marks, marks[1:]):
+        covered[name] = covered.get(name, 0) + max(0, min(end, following) - max(start, at))
+    return max(covered, key=covered.get)
+
+
+def add_sections(chunks: list[Document], documents: list[Document]) -> None:
+    """Give each chunk metadata["section"], and take the "## " markers out of its text.
+
+    A chunk can hold parts of two sections, so it gets the one that fills most of it. The
+    characters repeated from the chunk before (the overlap) don't count.
+    """
+    texts = {doc.metadata["source_id"]: doc.page_content for doc in documents}
+    sections = {source_id: find_sections(text, source_sections().get(source_id)) for source_id, text in texts.items()}
+    ends: dict[str, int] = {}  # source_id -> where the previous chunk ended
+    for chunk in chunks:
+        source_id, start = chunk.metadata["source_id"], chunk.metadata["start_index"]
+        end = start + len(chunk.page_content)
+        section = main_section(sections[source_id], max(start, ends.get(source_id, 0)), end)
+        ends[source_id] = end
+        if section:
+            chunk.metadata["section"] = section
+        chunk.page_content = HEADING.sub(r"\2", chunk.page_content)
+
+
 def make_chunks(documents: list[Document]) -> list[Document]:
     """Split documents into chunks and give each one a stable id."""
     splitter = RecursiveCharacterTextSplitter(
@@ -114,6 +179,7 @@ def make_chunks(documents: list[Document]) -> list[Document]:
     )
     # split_documents copies each document's metadata onto all of its chunks.
     chunks = splitter.split_documents(documents)
+    add_sections(chunks, documents)
 
     # Give every chunk a stable, readable id like "visa-uge-teletrabajadores-faqs#3".
     # The vector database needs a unique id per chunk, and it's handy for citing.

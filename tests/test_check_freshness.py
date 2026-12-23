@@ -73,3 +73,7 @@ def test_stale_uses_its_own_exit_code():
     # 1 is what Python uses for a crash, so the workflow can tell the two apart.
     from check_freshness import STALE_EXIT_CODE
     assert STALE_EXIT_CODE not in (0, 1)
+
+
+def test_heading_markers_do_not_change_the_fingerprint():
+    assert fingerprint("## Plazos\nEl 20 de abril") == fingerprint("Plazos\nEl 20 de abril")

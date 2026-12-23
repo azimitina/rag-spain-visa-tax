@@ -101,3 +101,42 @@ def test_the_title_in_sources_json_wins_over_the_saved_header(tmp_path):
     # to the chunks without downloading the page again.
     doc = load_document(write_raw_file(tmp_path, name="tax-autonomos-pagos-fraccionados-130"))
     assert "modelo 131" in doc.metadata["title"]
+
+
+def test_chunks_know_their_section_and_lose_the_markers():
+    rule = "El importe de cada pago se calcula así. " * 20
+    text = f"Introducción.\n## Estimación directa\n{rule}\n## Estimación objetiva\n### Módulos\n{rule}"
+    chunks = make_chunks([make_doc("a", text)])
+    assert not any("## " in c.page_content for c in chunks)
+    by_section = {c.metadata.get("section") for c in chunks}
+    assert "Estimación directa" in by_section and "Estimación objetiva > Módulos" in by_section
+
+
+def test_the_overlap_does_not_give_a_chunk_the_previous_section():
+    text = "## Uno\n" + "\n".join(f"Regla uno {i}." for i in range(70)) + "\n## Dos\n" + "\n".join(f"Regla dos {i}." for i in range(70))
+    for chunk in make_chunks([make_doc("a", text)]):
+        if "Regla uno" not in chunk.page_content:
+            assert chunk.metadata["section"] == "Dos"
+        if "Regla dos" not in chunk.page_content:
+            assert chunk.metadata["section"] == "Uno"
+
+
+def test_a_page_without_headings_has_no_section():
+    assert all("section" not in c.metadata for c in make_chunks([make_doc("a", "texto " * 400)]))
+
+
+def test_the_modelo_130_page_labels_both_regimes():
+    # The two rules start with the same words; without the label, modelo 131's 4% was given for modelo 130.
+    filler = "Debe presentarse declaración negativa en los trimestres sin cantidad a ingresar. " * 9
+    text = (f"Los contribuyentes en estimación directa normal, realizarán cuatro pagos en el modelo 130. {filler}\n"
+            f"El importe de cada uno de los pagos fraccionados se calculará así: 20 %. {filler}\n"
+            f"Los contribuyentes en estimación objetiva, realizarán cuatro pagos en el modelo 131. {filler}\n"
+            f"El importe de cada uno de los pagos fraccionados se calcula así: 4 %. {filler}")
+    chunks = make_chunks([make_doc("tax-autonomos-pagos-fraccionados-130", text)])
+    section = {rate: c.metadata["section"] for c in chunks for rate in ("20 %", "4 %") if f": {rate}" in c.page_content}
+    assert section == {"20 %": "Estimación directa (modelo 130)", "4 %": "Estimación objetiva / módulos (modelo 131)"}
+
+
+def test_a_very_long_heading_is_shortened():
+    from split_into_chunks import MAX_HEADING, find_sections
+    assert len(find_sections("## " + "palabra " * 60)[0][1]) <= MAX_HEADING + 1

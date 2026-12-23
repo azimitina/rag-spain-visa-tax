@@ -1011,3 +1011,61 @@ def test_the_basque_and_navarra_pages_are_only_for_people_who_live_there():
     assert is_unasked_foral_page(page, "What inheritance tax do I pay in Spain?")
     assert not is_unasked_foral_page(page, "What income tax do I pay in Bilbao?")
     assert not is_unasked_foral_page(make_doc("x#0", "tax-irpf-escala-general-estatal"), "Inheritance tax?")
+
+
+@pytest.mark.parametrize("question", [
+    "I'm self employed with US clients", "I am a self‑employed worker", "Self employment taxes for a US citizen",
+])
+def test_self_employed_without_a_plain_hyphen_is_not_an_employee(question):
+    from ask import EMPLOYEE_WORDS, SELF_EMPLOYED_WORDS
+    assert not EMPLOYEE_WORDS.search(question)
+    assert SELF_EMPLOYED_WORDS.search(question)
+
+
+def test_a_region_is_not_a_self_employed_person():
+    from ask import SELF_EMPLOYED_WORDS
+    assert not SELF_EMPLOYED_WORDS.search("Which comunidad autónoma taxes my salary least?")
+    assert SELF_EMPLOYED_WORDS.search("Taxes for an autónomo")
+
+
+def test_a_comparison_with_self_employment_gets_no_employee_salary_paragraph():
+    from ask import TREATY_SOURCE, add_treaty_salary_rule
+    article = Document(page_content="por razón de un empleo, sólo pueden someterse a imposición en ese Estado",
+                       metadata={"chunk_id": f"{TREATY_SOURCE}#40", "source_id": TREATY_SOURCE})
+    answer = "## English\nIt depends [1].\n\n## Español\nDepende [1]."
+    question = "Taxes as an employee of a US company or as a self-employed freelancer?"
+    assert add_treaty_salary_rule(question, answer, [(article, 0.3)]) == answer
+
+
+def treaty_chunk(number, text):
+    from ask import TREATY_LIST_SOURCE
+    return Document(page_content=f"Países con convenio\n\n{text}",
+                    metadata={"chunk_id": f"{TREATY_LIST_SOURCE}#{number}", "source_id": TREATY_LIST_SOURCE,
+                              "title": "Países con convenio"})
+
+
+def test_a_uk_employee_always_gets_the_uk_row_of_the_treaty_list():
+    from ask import add_treaty_country
+    a_to_d = treaty_chunk(0, "Alemania | 03-02-2011 | 30-07-2012\nDinamarca | 03-07-1972 | 28-01-1974")
+    footnote = treaty_chunk(9, "(24) El convenio con Reino Unido se aplica desde el 12-06-2014.")
+    uk = treaty_chunk(6, "Portugal | 26-10-1993 | 07-11-1995\nReino Unido (nuevo) | 14-03-2013 | 15-05-2014")
+    index = type("K", (), {"documents": [a_to_d, footnote, uk]})()
+    question = "I work remotely from Spain as an employee of a UK company. Is my salary taxed twice?"
+    assert add_treaty_country(question, [(a_to_d, 0.3)], index) == [(a_to_d, 0.3), (uk, None)]
+    assert add_treaty_country(question, [(uk, 0.3)], index) == [(uk, 0.3)]  # already there
+    assert add_treaty_country("I work for a US company. Taxed twice?", [(a_to_d, 0.3)], index) == [(a_to_d, 0.3)]
+    assert add_treaty_country(question, [(a_to_d, 0.3)], None) == [(a_to_d, 0.3)]
+
+
+def test_a_treaty_that_ended_comes_with_its_footnote():
+    from ask import add_treaty_country
+    row = treaty_chunk(0, "Dinamarca (15) | 03-07-1972 | 28-01-1974")
+    note = treaty_chunk(9, "(15) Este Convenio ha sido denunciado por Nota Verbal de la Embajada de Dinamarca.")
+    index = type("K", (), {"documents": [row, note]})()
+    assert add_treaty_country("I work for a company in Denmark. Taxed twice?", [], index) == [(row, None), (note, None)]
+
+
+def test_the_section_on_top_of_a_chunk_is_not_part_of_its_text():
+    from ask import chunk_text
+    doc = Document(page_content="Page — Plazos\n\nsólo hasta el día 20", metadata={"title": "Page", "section": "Plazos"})
+    assert chunk_text(doc) == "sólo hasta el día 20"

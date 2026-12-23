@@ -141,7 +141,12 @@
         "id": "tax-autonomos-pagos-fraccionados-130",
         "area": "tax",
         "title": "Manual de actividades económicas (autónomos): IRPF pagos fraccionados trimestrales (modelo 130 en estimación directa, modelo 131 en estimación objetiva / módulos)",
-        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/folleto-actividades-economicas/3-impuesto-sobre-renta-personas-fisicas/3_7-pagos-fraccionados.html"
+        "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/folleto-actividades-economicas/3-impuesto-sobre-renta-personas-fisicas/3_7-pagos-fraccionados.html",
+        "sections": {
+            "Los contribuyentes en estimación directa": "Estimación directa (modelo 130)",
+            "Los contribuyentes en estimación objetiva": "Estimación objetiva / módulos (modelo 131)",
+            "Las actividades económicas desarrolladas tanto en régimen de estimación directa como": "Deducciones comunes a estimación directa y objetiva (modelos 130 y 131)"
+        }
     },
     {
         "id": "tax-autonomos-renta-anual",

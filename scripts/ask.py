@@ -47,7 +47,7 @@ from langchain_openai import ChatOpenAI
 from openai import OpenAIError
 
 from answer_format import partition_languages, split_languages
-from build_vector_store import load_chunks
+from build_vector_store import chunk_heading, load_chunks
 from glossary import explain_spanish_terms
 from keyword_search import KeywordIndex
 from rate_totals import GENERAL_SOURCE, INCOME_ADDED_FOR, calculated_totals
@@ -352,8 +352,15 @@ def expand_tax_profiles(queries: list[str]) -> list[str]:
 
 
 BECKHAM_SCALE = "tax: escalas régimen especial trabajadores desplazados 24% hasta 600.000 euros y 47%"
-# "(?<![-\w])" keeps "self-employed" out: a hyphen counts as a word boundary, so "\bemployed\b" matched inside it.
-EMPLOYEE_WORDS = re.compile(r"(?<![-\w])(employee|employed|employer|employment|salary|wage|job|contrato de trabajo|cuenta ajena)\b", re.IGNORECASE)
+# "(?<![-‐‑\w])" keeps "self-employed" out: a hyphen counts as a word boundary, so "\bemployed\b" matched
+# inside it. "(?<!self )" does the same for "self employed". (‐ and ‑ are the hyphens some keyboards and pages use.)
+EMPLOYEE_WORDS = re.compile(r"(?<![-‐‑\w])(?<!self )(employee|employed|employer|employment|salary|wage|job|contrato de trabajo|cuenta ajena)\b", re.IGNORECASE)
+
+
+SELF_EMPLOYED_WORDS = re.compile(
+    r"\bself[-‐‑ ]?employ(ed|ment)\b|\bfreelanc(e|er|ers|ing)\b|\bcuenta propia\b"
+    r"|(?<!comunidad )(?<!comunidades )\baut[oó]nom[oa]s?\b",  # not "comunidad autónoma" (a region)
+    re.IGNORECASE)
 
 
 def add_beckham_scale(question: str, queries: list[str]) -> list[str]:
@@ -503,6 +510,12 @@ SPANISH_COUNTRY = {
 }
 FOREIGN_INCOME = re.compile(r"compan|employer|client|salary|income|taxed twice|double tax|treaty|social security|empresa|convenio",
                             re.IGNORECASE)
+
+
+def other_country(question: str) -> str | None:
+    """The Spanish name of the other country the user works for or earns from ("a UK company" -> "Reino Unido")."""
+    match = OTHER_COUNTRY.search(question)
+    return SPANISH_COUNTRY.get(match.group(0).lower()) if match and FOREIGN_INCOME.search(question) else None
 
 
 def add_treaty_list_query(question: str, queries: list[str]) -> list[str]:
@@ -746,6 +759,44 @@ def add_income_benchmarks(results, keyword_index):
     return [*results, (added, None)]
 
 
+TREATY_LIST_SOURCE = "tax-convenios-doble-imposicion-paises"
+
+
+def lists_country(doc, country: str) -> bool:
+    """Is this the part of the treaty list with the country's own row ("Reino Unido | 14-03-2013 | ...")?
+
+    The row starts a line; a country named inside a footnote doesn't count.
+    """
+    return doc.metadata.get("source_id") == TREATY_LIST_SOURCE and bool(
+        re.search(rf"^\W*{re.escape(plain(country))}\b", plain(chunk_text(doc)), re.MULTILINE))
+
+
+def treaty_ended(doc, country: str) -> bool:
+    """Is this the part of the list with the footnote saying the country's treaty was ended (Denmark's, in 2009)?"""
+    return doc.metadata.get("source_id") == TREATY_LIST_SOURCE and any(
+        "denunciad" in line and re.search(rf"\b{re.escape(plain(country))}\b", line) for line in plain(chunk_text(doc)).splitlines())
+
+
+def add_treaty_country(question: str, results, keyword_index):
+    """Someone paid from the UK, Germany... always gets the part of the treaty list that names that country.
+
+    The list is cut into 12 chunks that look alike, so search often returned one without the
+    country, and the answer couldn't say whether a treaty exists. Looking the row up by name
+    is a plain lookup, like finding a table row by id instead of searching for it. A footnote
+    saying that the treaty was ended comes with it, or the row would say the opposite.
+    """
+    country = other_country(question)
+    if country is None:
+        return results
+    added = {}  # by chunk id, so one chunk with both the row and the footnote is added once
+    for wanted in (lists_country, treaty_ended):
+        if not any(wanted(doc, country) for doc, _d in results):
+            chunk = next((doc for doc in getattr(keyword_index, "documents", None) or [] if wanted(doc, country)), None)
+            if chunk is not None:
+                added[chunk.metadata["chunk_id"]] = chunk
+    return [*results, *((chunk, None) for chunk in added.values())]
+
+
 def previous_chunk_id(chunk_id: str) -> str | None:
     """"page#4" -> "page#3", or None for the first chunk or another format."""
     source_id, _, number = chunk_id.rpartition("#")
@@ -753,9 +804,9 @@ def previous_chunk_id(chunk_id: str) -> str | None:
 
 
 def chunk_text(doc) -> str:
-    """The chunk's own text, without the page title that build_vector_store.py puts on top."""
+    """The chunk's own text, without the page title and section that build_vector_store.py puts on top."""
     title = doc.metadata.get("title")
-    prefix = f"{title}\n\n" if title else None
+    prefix = f"{chunk_heading(doc.metadata)}\n\n" if title else None
     return doc.page_content[len(prefix):] if prefix and doc.page_content.startswith(prefix) else doc.page_content
 
 
@@ -827,6 +878,7 @@ def answer_question(question: str, store, llm, history: list[tuple[str, str]] | 
         return AnswerResult(question, standalone, spanish_queries, results, not_covered_answer(status), status, confidence)
 
     results = add_income_benchmarks(results, keyword_index)
+    results = add_treaty_country(standalone, results, keyword_index)
     foral = lives_in_foral_region(standalone, spanish_queries) and asks_income_tax(standalone, spanish_queries)
     if foral:
         results = [(doc, d) for doc, d in results if not is_common_regime_scale(doc)]
@@ -901,8 +953,11 @@ def add_treaty_salary_rule(question: str, answer: str, results) -> str:
     The model gets this right most of the time; a broad follow-up ("What taxes would I pay?")
     sometimes ended with "the sources do not give a Spain–US rule for your salary" instead.
     Like the city question, the app adds the one sentence that must always be there, and
-    removes a claim that the sources lack it.
+    removes a claim that the sources lack it. A question that also mentions self-employment
+    (a comparison, say) is left to the model: "your salary" would only fit half of it.
     """
+    if SELF_EMPLOYED_WORDS.search(question):
+        return answer
     if not (EMPLOYEE_WORDS.search(question) and US_EMPLOYEE.search(question)) or social_security_only(question):
         return answer
     numbers = [n for n, (doc, _d) in enumerate(results, start=1)

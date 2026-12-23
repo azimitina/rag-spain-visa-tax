@@ -70,3 +70,12 @@ def test_a_build_that_fails_halfway_keeps_the_old_index(chroma_dir):
         build(make_docs(5, "new"), FakeEmbeddings(fail_after=1))  # the 2nd batch fails
     ids = get_vector_store(embeddings=FakeEmbeddings())._collection.get()["ids"]
     assert sorted(ids) == ["old#0", "old#1", "old#2"]
+
+
+def test_the_section_goes_on_top_of_the_chunk(tmp_path):
+    import json
+
+    from build_vector_store import load_chunks
+    path = tmp_path / "chunks.jsonl"
+    path.write_text(json.dumps({"text": "El importe...", "metadata": {"title": "Pagos", "section": "Modelo 131"}}), encoding="utf-8")
+    assert load_chunks(path)[0].page_content == "Pagos — Modelo 131\n\nEl importe..."

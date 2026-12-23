@@ -169,6 +169,8 @@ JUNK_WORDS = ["cookie", "breadcrumb", "compartir", "share", "social", "modal",
 BLOCK_TAGS = ["p", "div", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6",
               "table", "tr", "td", "th", "section", "article", "blockquote", "dt", "dd"]
 
+HEADING_TAGS = {"h2": "##", "h3": "###", "h4": "####"}
+
 # Short leftover lines we never want, e.g. "back to top" links and PDF size labels.
 JUNK_LINES = {"Subir al principio de la página.", "File extension and size",
               "Archivo de extensión y tamaño", "*"}
@@ -279,6 +281,12 @@ def html_to_text(html: str) -> str:
     # Tables: write each row on one line, with cells separated by " | ".
     for table in main.find_all("table"):
         table.replace_with("\n" + table_to_text(table) + "\n")
+    # Section headings get a Markdown marker ("## Plazos"), so split_into_chunks.py can tell
+    # which section each chunk belongs to. The page's own h1 is the title we already have.
+    for tag in main.find_all(HEADING_TAGS):
+        heading = " ".join(tag.get_text().split())
+        if heading:
+            tag.string = f"{HEADING_TAGS[tag.name]} {heading}"
     for tag in main.find_all(BLOCK_TAGS):
         tag.insert_before("\n")
         tag.insert_after("\n")

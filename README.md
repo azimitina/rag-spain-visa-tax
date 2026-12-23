@@ -31,7 +31,8 @@ Before search, every page is cut into small pieces ("chunks") so the model gets 
 | Overlap | 150 characters | The end of one chunk repeats at the start of the next, so a sentence cut in two isn't lost |
 | Cut points, in order | blank line → new line → end of sentence → space | Prefers paragraph breaks and only falls back to smaller cuts when a paragraph is too long |
 | Page title on every chunk | e.g. "Hoja 14: Autorización inicial … por cuenta propia" | A chunk from the middle of a page still says which visa it is about |
-| Source details on every chunk | page id, title, URL, area | Used for the [1], [2] citations and links in each answer |
+| Section on every chunk | e.g. "… — Estimación objetiva / módulos (modelo 131)" | Two parts of one page can start with the same words; the section says which case a rule belongs to |
+| Source details on every chunk | page id, title, section, URL, area | Used for the [1], [2] citations and links in each answer |
 
 The result is about 1,300 chunks (average about 810 characters). Each chunk gets a stable id (`source-id#number`), so rebuilding the database replaces chunks instead of duplicating them.
 
@@ -230,7 +231,7 @@ The API keeps no state: for follow-ups, send earlier turns back as `history`, us
 | `python scripts/eval_answers.py --checks` | The known problems testers found (`data/eval/check_questions.json`): each question 3 times, and a question fails if it passes in fewer than half the runs (`--runs 5` for more). Kept apart from the 56, which stay sealed | Yes (about $1 a run) |
 
 ```bash
-pytest          # 293 tests, about 2 seconds
+pytest          # 309 tests, about 2 seconds
 pytest -v       # one line per test
 ```
 
