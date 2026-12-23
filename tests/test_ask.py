@@ -1069,3 +1069,25 @@ def test_the_section_on_top_of_a_chunk_is_not_part_of_its_text():
     from ask import chunk_text
     doc = Document(page_content="Page — Plazos\n\nsólo hasta el día 20", metadata={"title": "Page", "section": "Plazos"})
     assert chunk_text(doc) == "sólo hasta el día 20"
+
+
+def test_a_modelo_130_answer_also_gets_the_modelo_131_rule():
+    from ask import add_sibling_sections
+    from split_into_chunks import source_sections
+    page = "tax-autonomos-pagos-fraccionados-130"
+    direct, objective, both = source_sections()[page].values()
+
+    def part(number, section):
+        return Document(page_content="x", metadata={"chunk_id": f"{page}#{number}", "source_id": page, "section": section})
+    chunks = [part(0, direct), part(2, direct), part(4, objective), part(5, both), part(6, both)]
+    index = type("K", (), {"documents": chunks})()
+    added = add_sibling_sections([(chunks[1], 0.2)], index)
+    assert [doc.metadata["chunk_id"][-1] for doc, _d in added] == ["2", "4", "5"]
+    other = [(make_doc("other#0", "x"), 0.2)]
+    assert add_sibling_sections(other, index) == other  # the page wasn't found: nothing to complete
+    assert add_sibling_sections([(chunks[1], 0.2)], None) == [(chunks[1], 0.2)]
+
+
+def test_the_prompt_asks_for_what_is_subtracted_from_a_payment():
+    from ask import SYSTEM_PROMPT
+    assert "instalments already paid in earlier quarters" in SYSTEM_PROMPT
