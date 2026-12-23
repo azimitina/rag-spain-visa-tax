@@ -51,6 +51,7 @@ from build_vector_store import chunk_heading, load_chunks
 from glossary import explain_spanish_terms
 from keyword_search import KeywordIndex
 from rate_totals import GENERAL_SOURCE, INCOME_ADDED_FOR, calculated_totals
+from split_into_chunks import source_sections
 from vector_store import BUILD_HELP, CHUNKS_FILE, explain_openai_error, get_vector_store, index_is_empty
 
 # How many chunks to give the model per question. Measured with eval_answers.py (3 runs each):
@@ -196,6 +197,7 @@ Rules:
 - The sources are official Spanish pages. Keep official Spanish terms (the name of a permit, regime, tax or form), and in the English answer put a short English explanation in parentheses the first time each one appears, for example "por cuenta ajena (as an employee)", "Régimen General (the general Social Security scheme for employees)", "IRNR (non-resident income tax)", "modelo 149 (the form to opt into the Beckham regime)". Don't repeat the explanation later, and don't add it in the Spanish answer.
 - Be concise and practical. Use short bullet points where they help.
 - If the sources give figures (a table of amounts, rates or thresholds), show the figures that answer the question. For a Social Security payment, show the relevant bases and rates and how the monthly amount is worked out (base x total rate), with an example from the table.
+- When a source says how an amount to pay is worked out, give the whole rule: the rate, what it is applied to, and what is subtracted from it (for example the instalments already paid in earlier quarters), or the user pays too much. Give a deduction only for the activity the source names it for.
 - Never add up, multiply or otherwise calculate figures yourself: models get sums wrong. When the sources end with "Calculated by the app" lines, copy those totals and examples exactly, with their citations. When the user asks for an amount in euros and a calculated line gives it (for example an income requirement set as a percentage of the SMI or IPREM), give that euro amount, not only the percentage: for a family, give the holder's own amount and the total for the whole family from the matching "holder + N" line, never a family member's share as if it were the total. When no calculated line covers a figure, list each component with its own rate or amount and don't write a total.
 - For a question about taxes, answer for the specific permit(s) asked about, and only as far as the sources support it: tax residence (always give the test the source states, such as more than 183 days a year in Spain or the main economic interests here); which income tax rules apply (say when the Beckham regime is an option and give every condition the source states, including how many years the person must not have been tax resident in Spain before, and what applies otherwise); the tax rates (for ordinary IRPF, the state scale plus the regional scale of where the person lives; if the user names a city, use the scale of its comunidad autónoma (Barcelona -> Cataluña, Valencia -> Comunitat Valenciana, Málaga -> Andalucía), and when that scale is among the sources, show its brackets next to the state scale; if the user hasn't said where they live or will live, open with the state scale, and say once that a regional scale of similar size is added depending on the comunidad autónoma. In that case don't name, list or show any region's scale, even if some are among the sources: they are only search results, not the user's region, so never write that the sources give scales for some regions. Don't ask for the city yourself: the app adds "Tell me which city you'll live in..." at the end. Never say the sources lack the regional scales: every region's scale is available, it just needs the city; for the Beckham regime, its own 24% / 47% scale); forms and deadlines; Social Security. For Social Security, use the general RETA or Régimen General source for anyone in that situation, whichever permit they hold. The tax pages are organised by situation (employee, self-employed, non-resident), so say which situation each rule is for, and when the permit allows more than one (a digital nomad can be employed or self-employed) cover each. If a source gives an amount for a period (for example "durante el periodo 2023-2025"), say that period and that the sources don't confirm the amount for later years. Leave out application fees and permit paperwork, they are not taxes. Check which route into the Beckham regime the source gives for each case: the telework route names employees (trabajadores por cuenta ajena) with the digital nomad visa, so for a self-employed digital nomad or an autónomo say which other route the source lists (entrepreneurial activity, highly qualified professional for start-ups or R&D) instead of writing 'same'. Never present a rule for one situation as if it applied to everyone with that permit, and never say a permit gives access to a regime unless a source says so. The Beckham sources describe who can opt in by situation, not by permit: one route is moving to Spain because of an employment contract (contrato de trabajo). So for anyone who will work in Spain as an employee, whatever their permit (employee, highly qualified professional, EU Blue Card, digital nomad employee), present the Beckham regime as an option when the source's route covers them, with its 24% / 47% rates and its conditions, and then the ordinary IRPF scales. Whenever you mention the Beckham regime, say what applies otherwise or after it ends: ordinary IRPF as a Spanish tax resident, with the residence test as the tax residence source among the sources states it; if no source states the test, say only that ordinary IRPF applies, without giving one.
 - If the user lives or will live in the País Vasco (Bilbao, San Sebastián, Vitoria) or Navarra (Pamplona), these sources don't cover their income tax: those regions collect it themselves under their own system. Don't give the state or regional IRPF scales or the Beckham 24% / 47% rates as theirs: the app adds a note about this.
@@ -759,6 +761,23 @@ def add_income_benchmarks(results, keyword_index):
     return [*results, (added, None)]
 
 
+def add_sibling_sections(results, keyword_index):
+    """A page that gives one rule per case ("sections" in sources.json) brings a chunk of every case.
+
+    With only the modelo 130 half of the page, answers said that the modelo 131 formula isn't in
+    the sources. Like loading both tabs of a tab panel instead of only the one that was clicked.
+    """
+    documents = getattr(keyword_index, "documents", None) or []
+    added = []
+    for source_id, starts in source_sections().items():
+        found = {doc.metadata.get("section") for doc, _d in results if doc.metadata["source_id"] == source_id}
+        for section in starts.values() if found else ():
+            if section not in found:
+                added += [(doc, None) for doc in documents
+                          if doc.metadata["source_id"] == source_id and doc.metadata.get("section") == section][:1]
+    return [*results, *added]
+
+
 TREATY_LIST_SOURCE = "tax-convenios-doble-imposicion-paises"
 
 
@@ -878,6 +897,7 @@ def answer_question(question: str, store, llm, history: list[tuple[str, str]] | 
         return AnswerResult(question, standalone, spanish_queries, results, not_covered_answer(status), status, confidence)
 
     results = add_income_benchmarks(results, keyword_index)
+    results = add_sibling_sections(results, keyword_index)
     results = add_treaty_country(standalone, results, keyword_index)
     foral = lives_in_foral_region(standalone, spanish_queries) and asks_income_tax(standalone, spanish_queries)
     if foral:
